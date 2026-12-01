@@ -1,5 +1,85 @@
 [
   {
+    "id": "f_1d7ftvf_mx3xmguy",
+    "slug": "yabanci-siber-guvenlik-olaylari-college-board-ve-turnitin-kullanici--1d7ftv",
+    "title": "Siber Güvenlik Olayları College Board ve Turnitin Kullanıcı Verilerini Tehdit Etti",
+    "excerpt": "Ayrı olaylarda yetkisiz kişiler, College Board'un mali yardım başvuru sistemine ve Turnitin'in intihal tespit araçlarına erişim sağladı.",
+    "body": [
+      "Bu sesli içerik otomatik olarak oluşturulmuştur. Lütfen bize bildirin.",
+      "Kolejler, K-12 okulları ve öğrenciler tarafından yaygın olarak kullanılan iki platform olan College Board ve Turnitin, son hafta içinde siber güvenlik olaylarına maruz kaldı.",
+      "SAT sınavını yöneten ve Advanced Placement müfredatları ile testlerini geliştiren College Board, mali yardım için hazırlanan College Scholarship Service Profile başvurularıyla ilgili yetkisiz bir etkinlik tespit etti. Öğrenci intihal edilmesini ve yapay zeka kullanımını tespit eden Turnitin servisinin CEO'su Chris Caren, müşterilere Pazartesi günü gönderdiği bir mektupta, bazı sistemlerinde 1 Ekim ile 23 Kasım arasında yetkisiz etkinlik tespit edildiğini belirtti.",
+      "Olayların birbiriyle bağlantılı olup olmadığı belirsizliğini koruyor. College Board, Pazar günü güncellenen bir güvenlik bildiriminde, yaşanan olayın son zamanlarda \"dünya çapındaki diğer büyük kurumların sistemlerine erişmek için\" kullanılan \"gelişmiş yapay zeka araçlarını içerdiğini\" ifade etti.",
+      "Bu iki siber güvenlik olayı, siber suçluların büyük şirketlerin ağlarını ve kritik devlet altyapılarını hacklemek için yapay zekadan yararlanma becerilerine duyulan endişelerin arttığı bir dönemde gerçekleşti.",
+      "College Board olayında, yetkisiz kişiler belirli kullanıcıların temel hesap bilgilerine erişim sağladı ve hatta bazı şifre sıfırlama işlemleri başlatmaya başladı. College Board, kullanıcıları korumak için derhal adımlar attığını ve federal kolluk kuvvetlerini bilgilendirdiğini açıkladı.",
+      "Kar amacı gütmeyen kuruluş, \"Bugüne kadar, test puanları ve içerik depolama alanımıza uygunsuz bir şekilde erişildiğine dair hiçbir kanıtımız yok\" dedi.",
+      "Pazar günü itibarıyla College Board, ihtiyati bir tedbir olarak yeni hesap oluşturma yetkisini geçici olarak devre dışı bıraktığını açıkladı. Kolejlerin ve burs programlarının kurumsal yardım vermek için kullandığı CSS Profile da geçici olarak kullanılamaz duruma geldi. College Board, bunun mali yardım başvurusu teslim tarihleriyle karşı karşıya kalanlar için aksamalara yol açabileceğini kabul etti.",
+      "Turnitin'in sistemleri ise Caren'in 30 Kasım tarihli mektubunda belirttiğine göre Pazartesi günü itibarıyla \"tamamen işlevsel ve kullanımı güvenli\" durumdaydı. Şirket siber güvenlik olayı hakkında çok fazla ayrıntı açıklamadı ancak olayın siber güvenlik firması Kroll tarafından soruşturulduğunu bildirdi.",
+      "Turnitin'de etkilenmiş olabilecek bilgiler arasında bazı intihal tespit programı kullanıcılarının adları ve e-postaları yer alıyor.",
+      "Caren, \"Şu anda makaleler dahil olmak üzere öğrenci gönderimlerine erişildiğine dair herhangi bir belirtimiz yok\" dedi. Caren, ExamSoft, Gradescope, LiftUpp ve ProctorExam gibi çevrimiçi gözetim, not verme ve değerlendirme programlarının \"etkilenmediğini\" belirtti.",
+      "Ayrıca etkilenen kurumların daha fazla ayrıntı ve sonraki adımlarla birlikte 14 Aralık'a kadar Kroll'dan resmi bir bildirim alacağını ekledi.",
+      "Turnitin'e göre akademik dürüstlük ürünleri günde 1 milyon gönderim alıyor ve kuruluş dünyanın en iyi 100 üniversitesinin 81'i ile birlikte çalışıyor. Öte yandan web sitesine göre College Board, yılda 7 milyondan fazla öğrenciye ulaşıyor.",
+      "Eğitim sektörü -özellikle K-12- okulların sistemlerini yeterli düzeyde koruyacak kaynaklardan yoksun olması ve okul ağlarına ek giriş noktaları oluşturan üçüncü taraf yazılım programlarına güvenmesi nedeniyle uzun süredir siber saldırılara ve fidye yazılımlarına karşı özellikle savunmasızdurumda.",
+      "Center for Internet Security tarafından yönetilen ve Ekim ayında yayınlanan bir rapora göre okulların veya bölgelerin yarısından biraz fazlası geçen yıl bir siber güvenlik olayı yaşadığını belirtti. Söz konusu rapor, hassas verileri korumak için net kurallar konulmadığı takdirde okulların yapay zeka destekli oltalama ve kimliğe bürünme saldırılarına karşı giderek daha eğilimli hale gelebileceği endişelerine dikkat çekti.",
+      "Moody's Ratings Ekim ayında yayınladığı bir raporda, eğitimin üçüncü taraf erişim noktası üzerinden yaşanan siber güvenlik olayıyla karşılaşan en üst düzey sektörler arasında yer aldığını belirtti. Moody's, okul bölgeleri de dahil olmak üzere daha fazla kuruluşun kullandığı yazılım sağlayıcılarının sayısını artırmaya devam ettikçe, üçüncü taraf siber güvenlik risklerinin muhtemelen büyüyeceğini ifade etti.",
+      "College Board ve Turnitin'deki son olaylar, son yıllarda büyük eğitim teknolojisi platformlarını hedef alan ve 2024'te PowerSchool ile 2026'da Instructure'ın Canvas'ını içeren büyük fidye yazılımı saldırılarının ardından geldi. Her iki saldırı da ülke çapında milyonlarca öğrenci ve öğretmenin hassas verilerini açığa çıkardı."
+    ],
+    "category": "yabanci",
+    "tags": [
+      "yabancı eğitim",
+      "SİBER GÜVENLİK",
+      "EĞİTİM TEKNOLOJİLERİ",
+      "VERİ GİZLİLİĞİ"
+    ],
+    "source": {
+      "name": "Education Dive",
+      "url": "https://www.highereddive.com/news/cybersecurity-incidents-expose-college-board-turnitin-user-data/875934/",
+      "image": "https://imgproxy.divecdn.com/DwrRJgGvLvkq9FXB2awfWQ81dHe2Fa1oPxWlVAdueuQ/g:ce/rs:fit:770:435/Z3M6Ly9kaXZlc2l0ZS1zdG9yYWdlL2RpdmVpbWFnZS9HZXR0eUltYWdlcy0yMjAwNTI5NDA5LmpwZw==.webp"
+    },
+    "publishedAt": "2026-11-30T23:29:00.000Z",
+    "views": 0,
+    "likes": 0,
+    "commentsCount": 0,
+    "featured": false,
+    "fullText": true,
+    "score": 4,
+    "dedupeKey": "foreign:1d7ftvf",
+    "rawTitle": "Cybersecurity incidents expose College Board, Turnitin user data",
+    "status": "published",
+    "lang": "en"
+  },
+  {
+    "id": "n_tujj9g_mx3xmb81",
+    "slug": "bruksel-ozgur-universitesi-cezaevinde-egitimini-tamamlayan-imamoglu-hakk-dp4m77",
+    "title": "Brüksel özgür Üniversitesi cezaevinde eğitimini tamamlayan imamoğlu hakkında resmi standart açıklaması yaptı",
+    "excerpt": "Brüksel Özgür Üniversitesi, tutukluluk sürecinde eğitimini tamamlayan İmamoğlu'nun mezuniyeti hakkında akademik standartların eksiksiz uygulandığını duyurdu. Üniversite yönetimi, cezaevi şartlarında yükseköğrenimini başarıyla bitiren ilk öğrencinin kendisi olmadığını belirterek tüm süreçlerin mevzuata uygun yürütüldüğünü vurguladı.",
+    "body": [
+      "Brüksel Özgür Üniversitesi, cezaevinde eğitim sürecini tamamlayarak mezun olan İmamoğlu'nun akademik durumuyla ilgili kamuoyunu bilgilendiren resmi bir açıklama yaptı. Üniversite yetkilileri, ceza infaz kurumlarında bulunan öğrencilere uygulanan müfredat ve değerlendirme kıstaslarının diğer tüm öğrencilerin tabi olduğu uluslararası standartlarla birebir aynı olduğunu ifade etti.",
+      "Açıklamada, kurum bünyesinde cezaevi koşullarında eğitim alarak diplomasını kazanmış tek öğrencinin İmamoğlu olmadığına dikkat çekildi. Daha önce de benzer hukuki ve fiili durumlardaki bireylere akademik imkan sağlandığı belirtilirken, tüm sınav ve değerlendirme süreçlerinin tarafsızlık ilkeleri çerçevesinde eksiksiz yürütüldüğü kaydedildi."
+    ],
+    "category": "universite",
+    "tags": [
+      "BRÜKSEL ÖZGÜR ÜNİVERSİTESİ",
+      "YÜKSEKÖĞRETİM",
+      "AKADEMİK STANDARTLAR"
+    ],
+    "source": {
+      "name": "Evrensel",
+      "url": "https://www.evrensel.net/haber/6011916/bruksel-ozgur-universitesi-imamoglu-cezaevinden-egitimini-tamamlayan-ilk-ogrencimiz-degil?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_syndication",
+      "image": "/img/br-ksel-zg-r-niversitesi-imamo-lu-cezaevinden-e-itimini-tama-ik7c6f.webp"
+    },
+    "publishedAt": "2026-11-30T22:55:00.000Z",
+    "views": 0,
+    "likes": 0,
+    "commentsCount": 0,
+    "featured": false,
+    "fullText": false,
+    "score": 6.6,
+    "dedupeKey": "dp4m77",
+    "rawTitle": "Brüksel Özgür Üniversitesi: İmamoğlu cezaevinden eğitimini tamamlayan ilk öğrencimiz değil",
+    "status": "published",
+    "lang": "tr"
+  },
+  {
     "id": "n_9ngh9p_mx3tokkz",
     "slug": "i-zmir-bakircay-universitesindeki-siddet-seminerinde-sorumluluk-kurumlar-1q5tht",
     "title": "İzmir bakırçay üniversitesindeki şiddet seminerinde sorumluluk kurumlar yerine kadınlara yüklendi",
