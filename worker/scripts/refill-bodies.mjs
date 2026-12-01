@@ -26,7 +26,7 @@ const args = Object.fromEntries(
 )
 const LIMIT = Number(args.limit ?? 200)
 const FORCE = Boolean(args.force)
-const CLEAN = args.clean !== false
+const CLEAN = args.clean !== false && args.clean !== 'false'
 
 /** Gemini anahtarları (temizleme için). */
 async function geminiKeys() {
@@ -57,7 +57,7 @@ function makeExcerpt(paragraphs, fallback) {
 }
 
 async function loadItems() {
-  const res = await fetch(`${API}/api/news?limit=500`)
+  const res = await fetch(`${API}/api/news?limit=500&include_body=1`)
   if (!res.ok) throw new Error(`news ${res.status}`)
   const data = await res.json()
   return data.items ?? []
@@ -85,7 +85,7 @@ async function main() {
     done++
     try {
       const art = await fetchArticle(it.source.url)
-      const paragraphs = (art.paragraphs ?? []).filter((p) => p && p.length >= 80)
+      const paragraphs = (art.paragraphs ?? []).filter((p) => p && (p.startsWith('## ') || p.length >= 30))
       if (paragraphs.length >= 2) {
         fetched.push({ it, paragraphs })
         console.log(

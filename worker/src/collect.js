@@ -286,24 +286,27 @@ export async function collect({
   if (enrich) {
     await Promise.all(
       clusters.map(async (c) => {
-        if (c.paragraphs?.length) run.withFullText++
-        if (c.image) run.withImage++
-        else if (!c.direct && /news\.google\.com/i.test(c.link || '')) {
-          c.image = null
-        } else {
+        const isGoogleRedirect = !c.direct && /news\.google\.com/i.test(c.link || '')
+        if (isGoogleRedirect) {
+          if (!c.image) c.image = null
+        } else if (!c.image || !(c.paragraphs?.length >= 2)) {
           try {
-            const art = c.paragraphs?.length >= 2 ? null : await fetchArticle(c.link)
+            const art = await fetchArticle(c.link)
             if (art) {
-              if (art.image) c.image = art.image
-              if (art.paragraphs?.length) c.paragraphs = art.paragraphs
-              if (art.siteName) c.siteName = art.siteName
-              if (c.image) run.withImage++
-              if (c.paragraphs?.length >= 2) run.withFullText++
+              if (!c.image && art.image) c.image = art.image
+              if (art.paragraphs?.length >= 2 && !(c.paragraphs?.length >= 2)) {
+                c.paragraphs = art.paragraphs
+              } else if (art.paragraphs?.length && !c.paragraphs?.length) {
+                c.paragraphs = art.paragraphs
+              }
+              if (art.siteName && !c.siteName) c.siteName = art.siteName
             }
           } catch {
             /* yoksay */
           }
         }
+        if (c.image) run.withImage++
+        if (c.paragraphs?.length >= 2) run.withFullText++
         if (c.image && saveImage) {
           const saved = await saveImage(c.image, c.link, c)
           if (saved) c.localImage = saved
@@ -373,7 +376,7 @@ export async function collect({
       title,
       excerpt: ai?.excerpt || cluster.description || title,
       body: fullText
-        ? (aiLen >= rawLen * 0.65 && (ai?.paragraphs?.length ?? 0) >= 2 ? ai.paragraphs : cluster.paragraphs)
+        ? (aiLen >= rawLen * 0.85 && (ai?.paragraphs?.length ?? 0) >= 2 ? ai.paragraphs : cluster.paragraphs)
         : (ai?.paragraphs?.length
             ? ai.paragraphs
             : bodyFromDescription(cluster.description, title)),

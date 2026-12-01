@@ -140,12 +140,11 @@ Reklam, "ilgili haberler", "en çok okunanlar", menü, arama kutusu, künye, yaz
 paylaşım butonları, "abone ol", adres/telefon/e-posta bilgileri, erişilebilirlik araçları,
 yazı tipi / sayfa genişliği seçenekleri, tarih-saat satırları hep alaksızdır: text boş olsun.
 
-KURAL 3 — HABER METNİ VE AYRINTILAR KORUNUR:
-- Habere ait paragrafların text'ini TAMAMEN yaz; KESİNLİKLE KISALTMA veya eksiltme yapma.
-  Gerektiğinde ifadeyi daha akıcı kılmak için editoryal olarak zenginleştir (paraphrase et), ancak hiçbir bilgiyi ve olguyu dışarıda bırakma.
-- Sayıları, tarihleri, yer adlarını, kurum adlarını ve alıntıları BİREBİR koru.
+KURAL 3 — HABER METNİ VE AYRINTILAR EKSİKSİZ KORUNUR (PARAPHRASE + TAM AKTARIM):
+- Habere ait paragrafların text'ini TAMAMEN yaz; KESİNLİKLE ÖZETLEME, KISALTMA veya bilgi eksiltme yapma.
+  Girdi paragrafı kadar zengin ve eksiksiz olsun: ne eksik ne fazla. Cümleleri kendi özgün editoryal üslubunla yeniden ifade edebilir (paraphrase) ya da akıcıysa doğrudan temiz biçimde koruyabilirsin; ancak metinde geçen her olayı, detayı, sayıyı, tarihi, yer adını, kurum/kişi adını ve tırnak içi alıntıyı eksiksiz aktar.
 - NOKTALAMAYI KORU: Cümle sonu nokta, virgül, iki nokta, tırnak ve ünlem
-  işaretlerini kaynaktaki gibi bırak. Bu metin seslendirilecek; noktalama
+  işaretlerini koru. Bu metin seslendirilecek; noktalama
   duraklamayı sağlar, eksik noktalama metni robotik yapar.
 - Yorum veya kaynaktan bağımsız uydurma bilgi ekleme.
 
@@ -213,8 +212,8 @@ export async function cleanBodies(gemini, clusters) {
       if (clean.length < 2) continue
       const origChars = c.paragraphs.join(' ').length
       const newChars = clean.join(' ').length
-      // Çok fazla kısalma olursa model özetlemiş demektir, orijinali koru.
-      if (newChars >= origChars * 0.35) out.set(c.key, clean)
+      // Model özetleyip aşırı kısalttıysa orijinal tam paragrafları koru.
+      if (newChars >= origChars * 0.55) out.set(c.key, clean)
     } catch (err) {
       console.warn(`[temizleme] hata: ${String(err?.message ?? err).slice(0, 140)}`)
     }
@@ -226,10 +225,12 @@ export async function enrichWithGemini(gemini, clusters) {
   if (clusters.length === 0) return []
 
   const input = clusters
-    .map(
-      (c, i) =>
-        `${i + 1}. BAŞLIK: ${c.title}\n   KAYNAK: ${c.sourceName}\n   ÖZET: ${(c.description || '').slice(0, 320)}\n   TARİH: ${c.publishedAt}`,
-    )
+    .map((c, i) => {
+      const fullBody = Array.isArray(c.paragraphs) && c.paragraphs.length > 0
+        ? c.paragraphs.join('\n')
+        : (c.description || '')
+      return `${i + 1}. BAŞLIK: ${c.title}\n   KAYNAK: ${c.sourceName}\n   TARİH: ${c.publishedAt}\n   METİN:\n${fullBody.slice(0, 8000)}`
+    })
     .join('\n\n')
 
   const data = await gemini.call({
@@ -237,7 +238,7 @@ export async function enrichWithGemini(gemini, clusters) {
     contents: [{ role: 'user', parts: [{ text: `${input}\n\n${clusters.length} kayıt işle.` }] }],
     generationConfig: {
       temperature: 0.25,
-      maxOutputTokens: 8192,
+      maxOutputTokens: 16384,
       responseMimeType: 'application/json',
       responseSchema: SCHEMA,
     },

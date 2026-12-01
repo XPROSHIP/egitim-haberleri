@@ -83,6 +83,9 @@ const BOILERPLATE_TEXT = [
   /^s\.?s\.?s\.?$/i,
   /^haberler$/i,
   /^güncel$/i,
+  /hak\s+odaklı,\s*çok\s+sesli,\s*bağımsız\s+gazeteciliği\s+güçlendirmek/i,
+  /bağımsız\s+gazeteciliği\s+güçlendirelim/i,
+  /^(?:##?\s*)?gazete\s+pencere\s*[-–—:]?\s*$/i,
 ]
 
 /** Tek başına tarih/saat satırı. */
@@ -304,6 +307,7 @@ export function splitLongParagraphs(list = [], maxLen = 900, targetLen = 480) {
 function filterCleanParagraphs(rawList = []) {
   return splitLongParagraphs(rawList)
     .filter((p) => {
+      if (isJunkParagraph(p.replace(/^##\s*/, ''))) return false
       if (p.startsWith('## ')) return p.length >= 8 && p.length <= 150
       if (p.length < 130 && /^(?:paylaş|yazdır|facebook|twitter|instagram|linkedin|telegram|whatsapp)\b/i.test(p)) {
         return false
