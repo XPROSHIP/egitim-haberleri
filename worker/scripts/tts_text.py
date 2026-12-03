@@ -14,6 +14,7 @@ EMA Lightning'in metin ön işleyicisi (normalizer_tr) şunları yapar:
 Aynı kuralların TypeScript karşılığı `src/lib/ttsText.ts` içindedir.
 """
 
+import html
 import re
 
 # Kısaltmalar: sesli okunabilir açılımlarıyla değiştirilir.
@@ -58,7 +59,12 @@ PRONUNCIATIONS = {
     "sn.": "saniye",
     "dk.": "dakika",
     "sa.": "saat",
-    "sf.": "sanfiyye",
+    "sf.": "sayfa",
+}
+
+# Kısa birim/para kısaltmaları: yalnızca bağımsız kelime olarak geçtiğinde açılır
+# (aksi hâlde "mutlu", "notlar", "şartlar" gibi kelimelerin içindeki "tl" bozulur).
+UNIT_PRONUNCIATIONS = {
     "gb": "gigabayt",
     "mb": "megabayt",
     "kb": "kilobayt",
@@ -69,7 +75,7 @@ PRONUNCIATIONS = {
 }
 
 # Modelin SESLİ okuduğu işaretler: sessiz karşılıklarıyla değiştirilir.
-# (normalizer bunları "tire", "eğik çizgi" gibi okur.)
+# (normalizer bunları "tire", "eğik çizgi", "numara" gibi okur.)
 READ_ALOUD = {
     "-": " ",      # tire
     "–": " ",      # yarım tire
@@ -81,9 +87,19 @@ READ_ALOUD = {
     "•": ", ",     # madde işareti
     "·": ", ",     # orta nokta
     "*": " ",      # yıldız
-    "#": " numara ",
-    "@": " at ",
+    "#": " ",      # diyez / markdown başlık işareti ("numara" okunmasın)
+    "@": " ",      # at işareti
     "_": " ",
+    "`": " ",
+    "~": " ",
+    "^": " ",
+    "<": " ",
+    ">": " ",
+    "[": " ",
+    "]": " ",
+    "{": " ",
+    "}": " ",
+    "=": " ",
     "…": "...",    # üç nokta (modelin sözlüğünde var)
     "“": '"',
     "”": '"',
@@ -97,6 +113,26 @@ READ_ALOUD = {
 # Virgül, nokta, iki nokta, noktalı virgül, ünlem ve soru işareti
 # KORUNUR: model bunları duraklama için kullanır.
 KEEP_PUNCTUATION = ".,;:!?\"'()"
+
+
+def _strip_markup(text: str) -> str:
+    """Markdown başlıkları (## ), bağlantıları, HTML etiketlerini ve ham URL'leri temizler."""
+    text = html.unescape(text)
+    # HTML etiketleri
+    text = re.sub(r"<[^>]+>", " ", text)
+    # Markdown bağlantıları: [metin](url) -> metin
+    text = re.sub(r"\[([^\]]+)\]\((?:https?://|www\.)[^)]+\)", r"\1", text)
+    # Ham URL'ler
+    text = re.sub(r"https?://\S+|www\.\S+", " ", text)
+    # Markdown başlık işaretleri (satır başında veya cümle arasında kalan ##, ### vb.)
+    text = re.sub(r"(?:^|\n|\s)#{1,6}\s+", " ", text)
+    # Markdown alıntı / madde işaretleri (satır başında >, -, *)
+    text = re.sub(r"(?m)^\s*(?:>+|\*+|\-+)\s+", "", text)
+    # Kalın / italik / üstü çizili / satır içi kod işaretleri
+    text = re.sub(r"\*{1,3}|_{2,3}|~~|`+", "", text)
+    # Dekoratif ok/madde/emoji sembolleri (harf, rakam, boşluk ve standart noktalama dışındakiler)
+    text = re.sub(r"[★☆▶►▸▪▫■□●○◆◇→←↑↓↔⇒⇐✓✔✕✖✗✘]", " ", text)
+    return text
 
 
 def _apply_read_aloud(text: str) -> str:
@@ -127,11 +163,23 @@ def _apply_acronyms(text: str) -> str:
     return text
 
 
+def _tr_lower(text: str) -> str:
+    """Türkçe büyük I -> ı ve İ -> i dönüşümünü doğru yapar (U+0307 artık bırakmaz)."""
+    return text.replace("I", "ı").replace("İ", "i").lower().replace("\u0307", "")
+
+
 def _apply_pronunciations(text: str) -> str:
-    low = text.lower()
+    low = _tr_lower(text)
     for needle, replacement in PRONUNCIATIONS.items():
         if needle in low:
             low = low.replace(needle, replacement)
+    for unit, replacement in UNIT_PRONUNCIATIONS.items():
+        if unit in low:
+            low = re.sub(
+                r"(?<![a-zçğıöşü])" + re.escape(unit) + r"(?![a-zçğıöşü])",
+                replacement,
+                low,
+            )
     return low
 
 
@@ -144,6 +192,7 @@ def clean_for_tts(text: str) -> str:
     """
     Metni seslendirme için hazırlar.
 
+    - Markdown/HTML/URL ve gereksiz semboller (##, *, #, @ vb.) seslendirilmeden temizlenir.
     - Noktalama korunur (virgül/nokta/ünlem/soru) → doğal duraklamalar.
     - Modelin sesli okuduğu işaretler (tire, eğik çizgi) sessize çevrilir.
     - Kısaltmalar açılımlarıyla değiştirilir (ALES -> Akademik Personel ...).
@@ -151,7 +200,7 @@ def clean_for_tts(text: str) -> str:
     """
     if not text:
         return ""
-    out = str(text)
+    out = _strip_markup(str(text))
     # Sıra önemli: kısaltmalar büyük harfli hâliyle aranır, telaffüz
     # düzeltmeleri ise metni küçük harfe indirir.
     out = _apply_acronyms(out)

@@ -145,10 +145,23 @@ def main():
         if time.time() > deadline:
             log(f"zaman butcesi doldu · {len(todo) - i + 1} haber sonraki kosuya kaldi")
             break
-        body = " ".join(it.get("body") or [])
+        # Alt başlık (## ...) ve paragrafları doğal duraklamayla birleştir
+        parts = []
+        for para in (it.get("body") or []):
+            p = str(para or "").strip()
+            if not p:
+                continue
+            p = p.lstrip("#").strip()
+            if p and p[-1] not in ".!?:;…":
+                p += "."
+            parts.append(p)
+        body = " ".join(parts)
+        title = str(it.get("title") or "").strip()
+        if title and title[-1] not in ".!?:;…":
+            title += "."
         # Noktalama korunur (duraklama için); yalnızca modelin sesli okuduğu
-        # işaretler temizlenir ve kısaltmalar açılımlarıyla değiştirilir.
-        text = clean_for_tts(f"{it['title']}. {body}")
+        # işaretler ve Markdown kalıntıları temizlenir, kısaltmalar açılır.
+        text = clean_for_tts(f"{title} {body}")
         if len(text) > MAX_CHARS:
             text = text[:MAX_CHARS]
             # Cümle ortasında kesme: son nokta/virgül sınırına kadar al.

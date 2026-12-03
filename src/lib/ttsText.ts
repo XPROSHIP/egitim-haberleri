@@ -48,7 +48,11 @@ const PRONUNCIATIONS: Record<string, string> = {
   'sn.': 'saniye',
   'dk.': 'dakika',
   'sa.': 'saat',
-  'sf.': 'sanfiyye',
+  'sf.': 'sayfa',
+}
+
+/** Kısa birim/para kısaltmaları: yalnızca bağımsız kelime olduğunda açılır. */
+const UNIT_PRONUNCIATIONS: Record<string, string> = {
   gb: 'gigabayt',
   mb: 'megabayt',
   kb: 'kilobayt',
@@ -70,9 +74,19 @@ const READ_ALOUD: [string, string][] = [
   ['•', ', '],
   ['·', ', '],
   ['*', ' '],
-  ['#', ' numara '],
-  ['@', ' at '],
+  ['#', ' '],
+  ['@', ' '],
   ['_', ' '],
+  ['`', ' '],
+  ['~', ' '],
+  ['^', ' '],
+  ['<', ' '],
+  ['>', ' '],
+  ['[', ' '],
+  [']', ' '],
+  ['{', ' '],
+  ['}', ' '],
+  ['=', ' '],
   ['…', '...'],
   ['“', '"'],
   ['”', '"'],
@@ -83,10 +97,17 @@ const READ_ALOUD: [string, string][] = [
   ['’', "'"],
 ]
 
-/** Metni seslendirme için hazırlar. Noktalama korunur. */
+/** Metni seslendirme için hazırlar. Markdown/HTML temizlenir, noktalama korunur. */
 export function cleanForTts(text: string): string {
   if (!text) return ''
   let out = String(text)
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\[([^\]]+)\]\((?:https?:\/\/|www\.)[^)]+\)/g, '$1')
+    .replace(/https?:\/\/\S+|www\.\S+/g, ' ')
+    .replace(/(?:^|\n|\s)#{1,6}\s+/g, ' ')
+    .replace(/^\s*(?:>+|\*+|-+)\s+/gm, '')
+    .replace(/\*{1,3}|_{2,3}|~~|`+/g, '')
+    .replace(/[★☆▶►▸▪▫■□●○◆◇→←↑↓↔⇒⇐✓✔✕✖✗✘]/g, ' ')
 
   // 1) Kısaltmalar (büyük harfli hâliyle aranır)
   for (const key of Object.keys(ACRONYMS).sort((a, b) => b.length - a.length)) {
@@ -111,6 +132,11 @@ export function cleanForTts(text: string): string {
   let low = out.toLocaleLowerCase('tr')
   for (const [needle, rep] of Object.entries(PRONUNCIATIONS)) {
     if (low.includes(needle)) low = low.split(needle).join(rep)
+  }
+  for (const [unit, rep] of Object.entries(UNIT_PRONUNCIATIONS)) {
+    if (low.includes(unit)) {
+      low = low.replace(new RegExp(`(?<![a-zçğıöşü])${unit}(?![a-zçğıöşü])`, 'g'), rep)
+    }
   }
   out = low
 

@@ -47,7 +47,7 @@ async function fetchAll(): Promise<NewsItem[]> {
     // Başlık "x-refresh" göndermiyordu: Worker'da tazeleme anlamına geliyordu ve
     // ücretsiz kademede her sayfa açılışında CPU limitini patlatıyordu. Toplama
     // artık GitHub Actions'ta, tek bir POST ile yapılıyor.
-    const res = await fetch(`${BASE}/api/news?limit=1000`)
+    const res = await fetch(`${BASE}/api/news?limit=5000`)
     if (!res.ok) throw new Error(String(res.status))
     const data = (await res.json()) as { items: NewsItem[] }
     return data.items.map((i) => decodeItem(withImageBase(i)))
@@ -440,6 +440,16 @@ export function useGazeteler() {
     },
     staleTime: 60 * 1000,
   })
+}
+
+/** Sunucudaki tüm e-gazete dalgalarını (1..6) anlık tazeler. */
+export async function refreshGazetelerAllWaves(): Promise<void> {
+  const base = BASE ? `${BASE}/api/gazeteler` : '/api/gazeteler'
+  for (const w of [1, 2, 3, 4, 5, 6]) {
+    try {
+      await fetch(`${base}?fresh=1&wave=${w}`, { cache: 'no-store' })
+    } catch {}
+  }
 }
 
 export interface GztNewspaper {
