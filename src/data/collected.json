@@ -1,5 +1,415 @@
 [
   {
+    "id": "n_149z5tf_mxg32hzj",
+    "slug": "avustralya-okullarinda-guvenlik-ve-gizlilik-gerekcesiyle-akilli-gozluk-k-ur8ciw",
+    "title": "Avustralya okullarında güvenlik ve gizlilik gerekçesiyle akıllı gözlük kullanımı yasaklanıyor",
+    "excerpt": "Avustralya'nın New South Wales eyaleti, 2027 eğitim öğretim yılından itibaren okullarda akıllı gözlük kullanımına tamamen son verileceğini açıkladı. Kararın, sınıflardaki dikkat dağınıklığını önlemek ve izinsiz görüntü kaydının önüne geçmek amacıyla alındığı bildirildi.",
+    "body": [
+      "Avustralya'nın New South Wales eyaletindeki eğitim yetkilileri, gelişen giyilebilir teknolojilerin okullardaki etkisine karşı radikal bir adım attı. Eyalet yönetimi tarafından yapılan resmi açıklamada, 2027 yılında başlayacak olan yeni öğretim dönemiyle birlikte tüm okullarda akıllı gözlük takılmasının yasaklanacağı duyuruldu.",
+      "Alınan kararın gerekçesinde akıllı gözlüklerin hem öğrenciler hem de okul personeli açısından doğrudan bir güvenlik ve mahremiyet riski oluşturduğu ifade edildi. Yasağın sınıflardaki odaklanma problemlerini azaltmasının yanı sıra kişilerin gizlice video veya fotoğrafının çekilmesini engellemeye yardımcı olacağı vurgulandı. Öte yandan, sağlık problemleri veya engeli bulunan öğrenciler için belgelendirilmesi halinde özel istisnalar uygulanacak."
+    ],
+    "category": "yabanci",
+    "tags": [
+      "AVUSTRALYA",
+      "AKILLI GÖZLÜK YASAĞI",
+      "OKUL GÜVENLİĞİ"
+    ],
+    "source": {
+      "name": "Anadolu Ajansı",
+      "url": "https://www.aa.com.tr/tr/bilim-teknoloji/avustralyanin-new-south-wales-eyaletindeki-okullarda-akilli-gozluk-kullanimi-yasaklanacak/4153007",
+      "image": "/img/avustralya-n-n-new-south-wales-eyaletindeki-okullarda-ak-ll--cr4k16.jpg"
+    },
+    "publishedAt": "2026-12-09T11:27:30.000Z",
+    "views": 0,
+    "likes": 0,
+    "commentsCount": 0,
+    "featured": false,
+    "fullText": true,
+    "score": 6.6,
+    "dedupeKey": "ur8ciw",
+    "rawTitle": "Avustralya'nın New South Wales eyaletindeki okullarda akıllı gözlük kullanımı yasaklanacak",
+    "status": "published",
+    "lang": "tr"
+  },
+  {
+    "id": "n_sc6fw5_mxg32hzl",
+    "slug": "sirbistan-da-secimi-kazanan-ogrenci-hareketi-basbakan-adayi-olarak-tip-p-1ivtbm",
+    "title": "Sırbistan'da seçimi kazanan öğrenci hareketi başbakan adayı olarak tıp profesörünü gösterdi",
+    "excerpt": "Sırbistan'da iki yıl süren protestoların ardından sandıktan birinci çıkan öğrenci hareketi, hükümeti kurma görevinde tıp profesörü Jugoslav Gašić'i destekleme kararı aldı. İktidar değişimine yön veren gençlerin bu kararı ülkede geniş yankı uyandırdı.",
+    "body": [
+      "Sırbistan'da yaklaşık iki yıllık bir zaman dilimine yayılan ve kitlesel eylemlere sahne olan sürecin ardından yapılan genel seçimlerde tarihi bir sonuç elde eden öğrenci hareketi, siyasi geleceğini şekillendiriyor. Seçimleri açık bir farkla kazanan hareket, başbakan adayı olarak akademisyen kimliğiyle öne çıkan tıp profesörü Jugoslav Gašić'i belirlediğini açıkladı.",
+      "Ülkede gençlik hareketinin adayı olarak kamuoyuna duyurulan Jugoslav Gašić'in siyasi ve akademik geçmişi merak konusu olurken, bu kararın parlamentodaki yeni dönemin dinamiklerini nasıl şekillendireceği takip ediliyor."
+    ],
+    "category": "yabanci",
+    "tags": [
+      "SIRBİSTAN",
+      "ÖĞRENCİ HAREKETİ",
+      "DÜNYA"
+    ],
+    "source": {
+      "name": "Gazete Pencere",
+      "url": "https://www.gazetepencere.com/dis-haber/sirbistanda-ogrencilerin-basbakan-adayi-belli-oldu-725983h",
+      "image": "https://i.gazetepencere.com/2/150/84/storage/files/images/2026/12/09/sirbistanda-ogrencilerin-basbakan-adayi-belli-oldu-w519.jpg"
+    },
+    "publishedAt": "2026-12-09T11:20:44.000Z",
+    "views": 0,
+    "likes": 0,
+    "commentsCount": 0,
+    "featured": false,
+    "fullText": false,
+    "score": 6.6,
+    "dedupeKey": "1ivtbmw",
+    "rawTitle": "Sırbistan'da öğrencilerin başbakan adayı belli oldu",
+    "status": "published",
+    "lang": "tr"
+  },
+  {
+    "id": "n_z77rdn_mxg32hzi",
+    "slug": "milli-egitim-bakanligi-tarafindan-yapilacak-ortak-sinavlarin-uygulama-ta-wqcvrc",
+    "title": "Milli Eğitim Bakanlığı tarafından yapılacak ortak sınavların uygulama takvimi açıklandı",
+    "excerpt": "Milli Eğitim Bakanlığı, okullarda birinci dönemin ikinci yarısında düzenlenecek merkezi ortak yazılı sınavların tarihlerini ve ders içeriklerini duyurdu. Açıklanan takvimle birlikte öğrencilerin sınav dönemi hazırlık planı da netleşmiş oldu.",
+    "body": [
+      "Okullarda 2026-2027 akademik yılı birinci döneminin değerlendirilmesi açısından kritik önem taşıyan 2. ortak yazılı sınavların uygulama tarihleri netlik kazandı. Milli Eğitim Bakanlığı (MEB) tarafından yayımlanan duyuruyla birlikte sınav takvimi ve hangi sınıf seviyelerinde ortak yazılı yapılacağı kamuoyuna ilan edildi.",
+      "Öğrencilerin akademik başarı ölçümünde esas alınacak ortak yazılı sınavlar, Bakanlık rehberliğinde belirlenen tarihlerde ülke genelinde eş zamanlı olarak yürütülecek."
+    ],
+    "category": "sinav",
+    "tags": [
+      "MEB",
+      "ORTAK SINAV",
+      "EĞİTİM TAKVİMİ"
+    ],
+    "source": {
+      "name": "Evrensel",
+      "url": "https://www.evrensel.net/haber/6013177/meb-ortak-sinav-takvimi-aciklandi-sinavlar-ne-zaman-hangi-siniflar-girecek?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_syndication",
+      "image": "/img/meb-ortak-s-nav-takvimi-a-kland-s-navlar-ne-zaman-hangi-s-n--1b374z.jpg"
+    },
+    "publishedAt": "2026-12-09T11:07:00.000Z",
+    "views": 0,
+    "likes": 0,
+    "commentsCount": 0,
+    "featured": false,
+    "fullText": true,
+    "score": 7.7,
+    "dedupeKey": "wqcvrc",
+    "rawTitle": "MEB ortak sınav takvimi açıklandı: Sınavlar ne zaman, hangi sınıflar girecek?",
+    "status": "published",
+    "lang": "tr"
+  },
+  {
+    "id": "n_1t4hn_mxg32hzm",
+    "slug": "sanliurfa-da-okul-kermesinde-dolma-yiyen-13-ogrenci-zehirlenme-suphesiyl-l6uu7s",
+    "title": "Şanlıurfa'da okul kermesinde dolma yiyen 13 öğrenci zehirlenme şüphesiyle hastaneye kaldırıldı",
+    "excerpt": "Şanlıurfa'nın Haliliye ilçesindeki bir lisede düzenlenen kermeste ikram edilen dolmayı yiyen 13 kız öğrenci rahatsızlandı. Hastanede tedavi altına alınan öğrencilerin sağlık durumlarının iyi olduğu bildirildi.",
+    "body": [
+      "Şanlıurfa'nın Haliliye ilçesinde bulunan Süleymaniye Kız İmam Hatip Lisesi'nde düzenlenen okul kermesinde korku dolu anlar yaşandı. Saat 11.30 sıralarında meydana gelen olayda, kermeste hazırlanan dolmalardan yiyen öğrencilerde kısa süre sonra şiddetli karın ağrısı ve mide bulantısı şikayetleri baş gösterdi.",
+      "Öğrencilerin fenalaşması üzerine okul idaresi vakit kaybetmeden 112 Acil Çağrı Merkezi'ne ihbarda bulundu. Olay yerine gelen sağlık ekipleri, gıda zehirlenmesi şüphesiyle 13 öğrenciyi Balıklıgöl Devlet Hastanesi ile Şanlıurfa Eğitim ve Araştırma Hastanesi'ne sevk etti.",
+      "Hastanede müşahade altına alınan öğrencilerin genel sağlık durumlarının iyi olduğu öğrenilirken, kermeste sunulan gıdalar ve olayla ilgili olarak yetkililerce adli ve idari inceleme başlatıldı."
+    ],
+    "category": "gundem",
+    "tags": [
+      "ŞANLIURFA",
+      "GIDA ZEHİRLENMESİ",
+      "OKUL KERMESİ"
+    ],
+    "source": {
+      "name": "Evrensel",
+      "url": "https://www.evrensel.net/haber/6013170/urfa-da-okul-kermesinde-zehirlenme-suphesi-dolma-yiyen-13-ogrenci-hastaneye-kaldirildi?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_syndication",
+      "image": "/img/urfa-da-okul-kermesinde-zehirlenme-phesi-dolma-yiyen-13-renc-1uil6y.webp"
+    },
+    "publishedAt": "2026-12-09T10:38:00.000Z",
+    "views": 0,
+    "likes": 0,
+    "commentsCount": 0,
+    "featured": false,
+    "province": "Şanlıurfa",
+    "fullText": true,
+    "score": 5.5,
+    "dedupeKey": "l6uu7s",
+    "rawTitle": "Urfa'da okul kermesinde zehirlenme şüphesi: Dolma yiyen 13 öğrenci hastaneye kaldırıldı",
+    "status": "published",
+    "lang": "tr"
+  },
+  {
+    "id": "n_1ar5c71_mxg32hzh",
+    "slug": "meb-birinci-donem-ikinci-ortak-yazili-sinav-tarihlerini-resmi-takvimle-i-hr6dga",
+    "title": "MEB birinci dönem ikinci Ortak Yazılı Sınav tarihlerini resmi takvimle ilan etti",
+    "excerpt": "Milli Eğitim Bakanlığı, ortaokul ve lise kademelerindeki öğrencilerin heyecanla beklediği 1. dönem 2. ortak yazılı sınav tarihlerini kesinleştirdi. Ocak ayında gerçekleştirilecek olan sınavlar, öğrencilerin yarıyıl karnelerindeki başarı puanlarını doğrudan etkileyecek.",
+    "body": [
+      "MEB ortak sınav tarihleri belli oldu mu? 2026-2027 1. dönem 2. ortak sınav ne zaman?",
+      "Milyonlarca öğrenci ve veli, akademik yılın önemli aşamalarından biri olan 1. dönem 2. yazılı sınavları için hazırlıklarını sürdürürken sınav tarihlerini de yakından takip ediyor. Peki, MEB ortak sınav tarihleri belli oldu mu? 2026-2027 1. dönem 2. ortak sınav ne zaman?",
+      "Okullarda 1. dönem 2. ortak yazılı sınavları için geri sayım başladı. Millî Eğitim Bakanlığı (MEB) tarafından belirlenen sınavlar, öğrencilerin ilk yarıyıldaki akademik performanslarının değerlendirilmesi ve karne notlarının şekillenmesi açısından önem taşıyor. Peki, MEB ortak sınav tarihleri belli oldu mu? 2026-2027 1. dönem 2. ortak sınav ne zaman? İşte ayrıntılar...",
+      "MEB 1. DÖNEM 2. ORTAK YAZILI SINAV TARİHLERİ BELLİ OLDU MU?",
+      "2026-2027 eğitim öğretim yılında öğrencilerin katılacağı 1. dönem 2. ortak yazılı sınavlarının tarihleri merak konusu oldu. Millî Eğitim Bakanlığı (MEB) tarafından yayımlanan sınav takvimine göre, ülke genelinde gerçekleştirilecek ortak yazılı sınavların tarihleri ve ders dağılımları belli oldu. Buna göre 6, 7, 9 ve 10. sınıf düzeylerinde uygulanacak ikinci dönem ortak sınavları, ocak ayında yapılacak.",
+      "MEB 1. DÖNEM 2. ORTAK SINAVLARI NE ZAMAN?",
+      "MEB'in 2026-2027 eğitim öğretim yılı takvimine göre, birinci dönemin ikinci ortak yazılı sınavları 5-6 Ocak 2027 tarihlerinde gerçekleştirilecek. Ülke genelinde belirlenen ortak sınavlar, 6, 7, 9 ve 10. sınıf öğrencilerini kapsayacak.",
+      "ÜLKE GENELİNDE YAPILACAK ORTAK SINAVLARIN TARİHLERİ",
+      "Birinci dönem ikinci ortak yazılı sınavları kapsamında ülke genelinde uygulanacak dersler ve sınav tarihleri şöyle:",
+      "7. sınıf Türkçe: 5 Ocak 2027 Salı",
+      "9. sınıf Matematik: 6 Ocak 2027 Çarşamba"
+    ],
+    "category": "sinav",
+    "tags": [
+      "MEB ORTAK SINAV",
+      "SINAV TAKVİMİ",
+      "YAZILI SINAVLAR"
+    ],
+    "source": {
+      "name": "Cumhuriyet",
+      "url": "https://www.cumhuriyet.com.tr/egitim/meb-ortak-sinav-tarihleri-belli-oldu-mu-2026-2027-1-donem-2-ortak-sinav-ne-zaman-2563403",
+      "image": "/img/meb-ortak-s-nav-tarihleri-belli-oldu-mu-2026-2027-1-d-nem-2--1wo08n.jpg"
+    },
+    "publishedAt": "2026-12-09T10:37:00.000Z",
+    "views": 0,
+    "likes": 0,
+    "commentsCount": 0,
+    "featured": true,
+    "fullText": true,
+    "score": 7.7,
+    "dedupeKey": "hr6dga",
+    "rawTitle": "MEB ortak sınav tarihleri belli oldu mu? 2026-2027 1. dönem 2. ortak sınav ne zaman?",
+    "status": "published",
+    "lang": "tr"
+  },
+  {
+    "id": "n_a6gmje_mxg32hzk",
+    "slug": "erzurum-da-duzenlenen-uluslararasi-konferansta-okullarin-saglikli-beslen-1j1y0h",
+    "title": "Erzurum'da düzenlenen uluslararası konferansta okulların sağlıklı beslenmedeki rolü masaya yatırıldı",
+    "excerpt": "Sabri Ülker Vakfı tarafından Erzurum'da gerçekleştirilen uluslararası organizasyonda, çocukların dengeli beslenme alışkanlığı kazanmasında okulların kritik rolü tartışıldı. Uzmanlar, okul yemeği programlarının yerel ekonomiyi destekleyen önemli bir yatırım alanı olduğuna dikkat çekti.",
+    "body": [
+      "Sabri Ülker Gıda Araştırmaları Enstitüsü Vakfı, Erzurum ev sahipliğinde bu yıl altıncısı düzenlenen Uluslararası Beslenme, Sağlık Okuryazarlığı ve Eğitim Konferansı'nı gerçekleştirdi. Çok sayıda yerli ve yabancı bilim insanının katıldığı organizasyonda, çocuk yaşta kazanılan beslenme alışkanlıklarının geleceğe etkileri kapsamlı şekilde değerlendirildi.",
+      "Konferans oturumlarında, okul çağındaki çocukların doğru ve sağlıklı beslenme bilincine ulaşmasında eğitim kurumlarının üstlendiği sorumluluklar ön plana çıkarıldı. Farklı ülkelerden gelen akademisyenler, okullarda sunulan beslenme hizmetlerinin sadece çocuk sağlığını korumakla kalmayıp, yerel üreticileri destekleyerek bölgesel istihdama ve ekonomiye de büyük katkı sunduğunu ifade etti."
+    ],
+    "category": "yabanci",
+    "tags": [
+      "SAĞLIKLI BESLENME",
+      "SABRİ ÜLKER VAKFI",
+      "ERZURUM"
+    ],
+    "source": {
+      "name": "Dünya",
+      "url": "https://www.dunya.com/sirketler/cocuklarda-saglikli-beslenmenin-yolu-okuldan-geciyor-haberi-850407",
+      "image": "/img/ocuklarda-sa-l-kl-beslenmenin-yolu-okuldan-ge-iyor-6ngkvw.jpg"
+    },
+    "publishedAt": "2026-12-09T10:06:00.000Z",
+    "views": 0,
+    "likes": 0,
+    "commentsCount": 0,
+    "featured": false,
+    "province": "Erzurum",
+    "fullText": false,
+    "score": 6.6,
+    "dedupeKey": "1j1y0hf",
+    "rawTitle": "Çocuklarda sağlıklı beslenmenin yolu okuldan geçiyor",
+    "status": "published",
+    "lang": "tr"
+  },
+  {
+    "id": "n_o02gyb_mxg32hzf",
+    "slug": "turk-egitim-vakfi-yurt-disi-yuksek-lisans-burs-basvurularinda-surec-deva-u3ck3e",
+    "title": "Türk eğitim vakfı yurt dışı yüksek lisans burs başvurularında süreç devam ediyor",
+    "excerpt": "Türk Eğitim Vakfı, 2026-2027 akademik yılı kapsamında yurt dışında lisansüstü ve tıp ihtisası yapmak isteyen başarılı gençler için geniş kapsamlı burs imkanları sunuyor. Farklı ülkelerdeki saygın üniversiteleri kapsayan başvurular için belirlenen son tarihler Mayıs 2027'ye kadar uzanıyor.",
+    "body": [
+      "Türkiye'nin köklü eğitim vakıflarından Türk Eğitim Vakfı (TEV), 2026-2027 eğitim dönemi için yurt dışı yüksek lisans ve tıp alanındaki araştırma bursu süreçlerinin devam ettiğini duyurdu. Vakıf, akademik kariyerini uluslararası alanda şekillendirmek isteyen genç araştırmacılara ve öğrencilere maddi ve manevi destek sağlamayı hedefliyor.",
+      "Burs programı; Almanya, Fransa, Danimarka, İtalya, Amerika Birleşik Devletleri ve Birleşik Krallık gibi dünyanın önde gelen eğitim merkezlerindeki yükseköğretim kurumlarını kapsıyor. Adayların başvuru yapacağı ülke ve programa bağlı olarak son başvuru tarihleri 11 Ocak 2027 ile 31 Mayıs 2027 tarihleri arasında değişiklik gösteriyor."
+    ],
+    "category": "universite",
+    "tags": [
+      "TEV BURS İMKANI",
+      "YÜKSEK LİSANS BURS",
+      "YURT DIŞI EĞİTİM"
+    ],
+    "source": {
+      "name": "Gazete Pencere",
+      "url": "https://www.gazetepencere.com/genel/tevin-yurt-disi-yuksek-lisans-burslarina-basvurular-devam-ediyor-725971h",
+      "image": "https://i.gazetepencere.com/2/150/84/storage/files/images/2026/10/19/tev-ustun-basari-sanat-bursu-basvurulari-basladi-kimler-basvurabilecek-2y6u.jpg"
+    },
+    "publishedAt": "2026-12-09T10:01:15.000Z",
+    "views": 0,
+    "likes": 0,
+    "commentsCount": 0,
+    "featured": true,
+    "fullText": false,
+    "score": 8.8,
+    "dedupeKey": "u3ck3e",
+    "rawTitle": "TEV’in yurt dışı yüksek lisans burslarına başvurular devam ediyor",
+    "status": "published",
+    "lang": "tr"
+  },
+  {
+    "id": "n_o4ufu4_mxg32hzd",
+    "slug": "i-zmirli-ogrenciler-amerikan-matematik-olimpiyatlarinda-madalyalari-topl-14ty0i",
+    "title": "İzmirli öğrenciler amerikan matematik olimpiyatlarında madalyaları toplayarak singapur biletini kapmayı başardı",
+    "excerpt": "Uluslararası ölçekte 14 binden fazla öğrencinin yarışacağı Amerikan Matematik Olimpiyatlarında İzmir Amerikan Koleji öğrencileri büyük bir başarıya imza attı. Organizasyonda 21 madalya kazanan genç yetenekler, önümüzdeki yaz Singapur'da düzenlenecek küresel finallerde Türkiye'yi temsil etme hakkı elde etti.",
+    "body": [
+      "Dünya genelinde ilkokul kademesinden lise seviyesine kadar binlerce öğrencinin matematiksel düşünme, analitik mantık ve problem çözme becerilerini sınayan Amerikan Matematik Olimpiyatları (American Mathematics Olympiad) sonuçları açıklandı. Kasım ayında gerçekleştirilen ve küresel çapta 14 bin 550 adayın ter döktüğü dev organizasyonda Türkiye adına gurur verici bir tablo ortaya çıktı.",
+      "Sağlık ve Eğitim Vakfı'na bünyesinde faaliyet gösteren İzmir Amerikan Koleji (ACI) öğrencileri, turnuvaya damga vurarak tam 21 madalya kazanmayı başardı. Elde ettikleri bu dereceler sayesinde İzmirli öğrenciler, önümüzdeki yılın temmuz ayında Singapur'da organize edilecek olan saygın Uluslararası Matematik Olimpiyatları'nda (Singapore International Mathematics Olympiad) yarışma hakkını kazandı.",
+      "Okul Müdürü Didem Erpulat, kazanılan tarihi uluslararası başarıya ilişkin değerlendirmesinde, bu tür küresel organizasyonların öğrencilerin farklı ülkelerden akranlarıyla aynı platformda buluşmalarına ve özgüven kazanarak yeteneklerini uluslararası standartlarda ölçmelerine imkan tanıdığını vurguladı."
+    ],
+    "category": "ortaogretim",
+    "tags": [
+      "MATEMATİK OLİMPİYATLARI",
+      "İZMİR AMERİKAN KOLEJİ",
+      "EĞİTİM"
+    ],
+    "source": {
+      "name": "Hürriyet",
+      "url": "https://www.hurriyet.com.tr/egitim/ogrencilerin-matematik-basarisi-singapurda-taclanacak-43407708",
+      "image": "/img/rencilerin-matematik-ba-ar-s-singapur-da-ta-lanacak-1fjpl8.jpg"
+    },
+    "publishedAt": "2026-12-09T10:00:09.000Z",
+    "views": 0,
+    "likes": 0,
+    "commentsCount": 0,
+    "featured": true,
+    "province": "İzmir",
+    "fullText": true,
+    "score": 9,
+    "dedupeKey": "14ty0ip",
+    "rawTitle": "Öğrencilerin matematik başarısı Singapur’da taçlanacak",
+    "status": "published",
+    "lang": "tr"
+  },
+  {
+    "id": "f_10y88ck_mxg35b15",
+    "slug": "yabanci-abd-temsilciler-meclisi-universite-sporlari-yasa-tasarisini--10y88c",
+    "title": "ABD Temsilciler Meclisi Üniversite Sporları Yasa Tasarısını Oylamaya Hazırlanırken Belirsizlik Sürüyor",
+    "excerpt": "Temsilciler Meclisi'nin oylamaya hazırlandığı Üniversite Sporlarını Koruma Yasası, sporculara gelir paylaşımı getirmeyi ve transfer kurallarını sıkılaştırmayı hedefliyor. Yasa tasarısının geçmesi durumunda bile üniversitelerin artan maliyetlerle ve bütçe baskısıyla mücadele etmeye devam edeceği öngörülüyor.",
+    "body": [
+      "Cumhuriyetçiler, üniversite atletizmi ortamını istikrara kavuşturmayı amaçlayan yasa tasarısını yıl sonundan önce geçirmek için baskı yaparken, Temsilciler Meclisi üyeleri bu hafta tasarıyı oylamaya hazırlanıyor.",
+      "Üniversite Sporlarını Koruma Yasası (Protect College Sports Act) adı verilen yasa tasarısı, Eylül ayında Senato'dan 77-22'lik oyla geçerek iki partili destek topladı. Temsilciler Meclisi tasarının revize edilmiş bir versiyonunu yayımlamış olsa da Senato'nun kabul ettiği versiyonu oylamaya yöneliyor.",
+      "PCSA, NCAA'e transferleri, oyuncu uygunluğunu, sporcularla gelir paylaşımını ve diğer konuları düzenleyen kuralları uygulama yetkisi vermek adına antitröst muafiyeti sağlayacak. Kurum, son birkaç yılda üniversite sporları ortamında dramatik değişikliklere yol açan çok sayıda antitröst davasıyla karşı karşıya kaldı.",
+      "Yasa tasarısı, üniversitelerin atletizm gelirlerinin bir kısmını doğrudan sporculara ödemesinin önünü açan ve 2026-27 akademik yılı için kurum başına yıllık yaklaşık 21,6 milyon dolar ile sınırlandırılan tarihi House v. NCAA uzlaşmasını yasalaştıracak. Tasarı aynı zamanda kontrolden çıkan öğrenci-sporcu transferlerini dizginlemeyi ve profesyonel sporcuların üniversite sporlarına dönmesini yasaklamak da dahil olmak üzere oyuncu uygunluk kurallarını belirlemeyi amaçlayacak.",
+      "Ancak tasarının akıbeti kesin olmaktan çok uzak.",
+      "Eğer milletvekilleri yeni Kongre 3 Ocak'ta göreve başlamadan önce tasarıyı geçirmezlerse sıfırdan başlamak zorunda kalacaklar. Ancak Temsilciler Meclisi'nin 17 Aralık'ta tatile girmeyi planlaması nedeniyle yasama üyelerinin önünde çok az gün bulunuyor ve bazıları bu sıkışık takvimin tasarının geçme ihtimalini zayıflattığını belirtiyor.",
+      "Ayrıca Temsilciler Meclisi'nin tasarıya herhangi bir değişiklik ekleyip eklemeyeceği ve ekleyecekse kaç tane olacağı da belirsizliğini koruyor. Temsilciler Meclisi tasarıda herhangi bir değişiklik yaparsa tasarının değerlendirilmek üzere Senato'ya geri gönderilmesi gerekecek.",
+      "Yasa tasarısı hem övgü hem de sert eleştiriler topladı. NCAA'in de aralarında bulunduğu tasarı destekçileri; bunun üniversite sporlarını istikrara kavuşturmaya, ülke genelinde geçerli kurallar dizisi oluşturmaya ve kontrolsüz kadro değişimini engellemeye yardımcı olacağını söylüyor.",
+      "Temsilciler Meclisi eğitim komitesinin en kıdemli Demokrat üyesi Virginia Temsilcisi Bobby Scott, tasarıya karşı çıkma sözü verdi. Temsilciler Meclisi azınlık denetçisi Massachusetts Temsilcisi Katherine Clark ise geçen hafta Temsilciler Meclisi'nin Demokrat üyelerine gönderdiği bilgi notunda onları tasarı aleyhinde oy kullanmaya çağırdı.",
+      "Yahoo Sports muhabiri Ross Dellenger tarafından paylaşılan bilgi notunun bir kopyasına göre metinde şu ifadeler yer aldı: “Bu durum NCAA'e ve konferanslara öğrenci sporcuların hayatlarını yönetmek için neredeyse sınırsız yetki veriyor, sendikalaşma hakkına saldırıyor ve koruyucu yasaları geçersiz kılıyor.” Notta, tasarının kabul edilmesi halinde “80 yılı aşkın süredir federal antitröst yasalarından sağlanan en kapsamlı muafiyeti” temsil edeceği ifade edildi.",
+      "Danışmanlık şirketi Huron'un yönetici direktörü Tim Walsh, tasarının birçok kusuru bulunsa da özellikle transferleri ve sporcu uygunluğunu düzenlemeye yönelik önerilen kurallarıyla “doğru yönde atılmış bir adım” olduğunu belirtti.",
+      "Walsh, “Eğer buna sahip olmazsanız kadro kurma ve sahaya takım çıkarma açısından tam bir keşmekeş devam eder” dedi. “Şu anki haliyle bu durum herkes için bir kabus.”",
+      "House uzlaşması kapsamında yıllık planlı artışlara sahip olan gelir paylaşımı üst sınırlarının ötesinde, yasa tasarısı üniversitelerin sporcuları elde tutmak için her yıl ek 22,5 milyon dolar ve gelir getirmeyen spor programlarındaki sporcular için de ilave 5 milyon dolar harcamasına izin verecek.",
+      "Birçok Division I atletizm departmanının açık verdiği bir dönemde bu durum, üniversitelerin sporcularına her yıl doğrudan ödeyebileceği miktarı iki katından fazla artırarak yaklaşık 50 milyon dolara çıkaracak.",
+      "Walsh, “Üniversite sporlarının en üst seviyelerinde etkili bir şekilde rekabet etmek isteyen biri için yeni norm 50 milyon dolara kadar çıkacak” diyerek üniversitelerin kuralları ihlal etmesi durumunda gerçek rakamın muhtemelen daha da yukarı tırmanabileceğini sözlerine ekledi.",
+      "Pennsylvania Üniversitesi'nde üniversite atletizmi alanında uzman bir eğitim profesörü olan Karen Weaver da üniversitelerin üst sınırları aşmak için geçici çözümler bulacağına dair endişeleri yineledi.",
+      "Weaver, “Bu sınırın korunacağını bize düşündüren nedir?” dedi. “Bunu bilmiyoruz, çünkü üniversiteleri kim sorumlu tutacak?”",
+      "Weaver ayrıca bu tavanların birçok üniversitenin rekabet etmesini zorlaştırabileceğini ifade etti.",
+      "Louisiana State ve Ohio State üniversiteleri gibi tanınmış Amerikan futbolu kolejleri atletizm için para toplamak amacıyla mezunlarına ve bağışçı tabanlarına yönelebilecek. Weaver, “Peki ya zengin bir pazara sahip olmadıkları için bunu yapamayan diğer tüm Division I okulları ne olacak?” diye sordu.",
+      "Tasarı transferleri ve uygunluğu nasıl etkileyecek?",
+      "Tasarı, takımlarının başantrenörünün değişmesi gibi bazı istisnalar dışında üniversite sporcularının oyun süresini kaybetmeden bir kez transfer olmasına olanak tanıyacak. Bu önlem, sporcuların kurum değiştirerek daha fazla süre alma ile daha iyi isim, imaj ve benzerlik anlaşmaları arayışından kaynaklanan yaygın transferleri ele almayı hedefliyor.",
+      "Bir örnekte öğrenci-sporcu AJ Storr, 2026-27 sezonu için Nevada Las Vegas Üniversitesi'ne transfer oldu ve bu, üniversite basketbolu kariyerinde forma giydiği beşinci kurum oldu.",
+      "Daha önce NCAA, öğrenci-sporcuların ikinci kez kurum değiştirmeleri durumunda bir yıl boyunca müsabakalardan uzak kalmalarını şart koşuyordu. Ancak 2024 yılındaki bir uzlaşmada NCAA; bir grup başsavcı ve ABD Adalet Bakanlığı'nın, politikanın öğrenci-sporcular arasındaki rekabeti baskılayarak antitröst yasasını çiğnediği iddiasıyla kuruma dava açmasının ardından bu kuralı uygulamamayı kabul etti.",
+      "NCAA o tarihten bu yana uygunluk politikalarında başka değişiklikler yaptı ancak aralarında Storr'un da bulunduğu bazı üniversite sporcularının kurumun kurallarına uymamalarına rağmen oynamalarına izin veren mahkeme kararları kazanmasıyla giderek artan hukuki zorluklarla karşılaştı.",
+      "Walsh, NCAA'in transferleri ve uygunluğu düzenleyen mevcut politikalarını “oldukça esnek kurallar” olarak nitelendirdi.",
+      "Walsh, “NCAA ne zaman bir kural getirmeye çalışsa, şu ya da bu eyalette yasal olarak itirazla karşılaşıyor” dedi.",
+      "Dahası tasarı, üniversite sporlarına katılım için 24 yaş sınırı getirecek ve profesyonel sporcuların katılımını yasaklayacak. Louisiana State Üniversitesi, eski profesyonelleri oynatması ve bünyesine katmaya çalışması sonrasında Güneydoğu Konferansı (SEC) ile sorun yaşadı. Kurum, konu nedeniyle ihraç edilmekten kurtulmak için nihayetinde geçen hafta SEC yetkilileriyle bir anlaşmaya vardı.",
+      "Yükseköğretim sektörünü bundan sonra ne bekliyor?",
+      "Tasarı geçse bile başarılı olmak için gereken kadroları finanse edecek bu kaynakları elde etmek adına gelir yaratmanın bir numaralı öncelik olmaya devam edeceğini söyleyen Walsh, üniversite yetkililerinin “üniversite üzerindeki baskıyı hafifletmek” için mümkün olduğunca çok sponsor arayacağını belirtti.",
+      "Ayrıca üniversiteler kendilerinin “mali güvencesi” konumunda olduğundan atletizm departmanlarının bağlı oldukları üniversitelerle daha fazla iş birliği yapması gerekeceğini sözlerine ekledi.",
+      "Walsh, “Üniversiteden yatırım talep ediyorlar; artık para kazandırmıyorlar” dedi.",
+      "Bu ortamda bazı üniversiteler daha alt ve daha az maliyetli bir lige geçmeyi tercih edebilir.",
+      "Weaver, “Kaç okulun bu görüşmeleri yaptığını söyleyemem ancak çok sayıda olduğunu tahmin ediyorum çünkü eğer okullar dikkatli olmazsa bu durum para peşinde koşulan ve potansiyel olarak mali iflasa sürükleyen bir hal alıyor” dedi."
+    ],
+    "category": "yabanci",
+    "tags": [
+      "yabancı eğitim",
+      "ÜNİVERSİTE SPORLARI",
+      "NCAA",
+      "YASA TASARISI",
+      "ABD YÜKSEKÖĞRETİMİ"
+    ],
+    "source": {
+      "name": "Education Dive",
+      "url": "https://www.highereddive.com/news/fate-of-the-protect-college-sports-act-far-from-certain-as-house-nears-vote/876769/",
+      "image": "https://imgproxy.divecdn.com/fSQ96NZkgsWk5PB9qnn2_FEVS1GGNqCdgnMsEABOZdk/g:ce/rs:fit:770:435/Z3M6Ly9kaXZlc2l0ZS1zdG9yYWdlL2RpdmVpbWFnZS9HZXR0eUltYWdlcy0yMTkzMzUwOTg0LmpwZw==.webp"
+    },
+    "publishedAt": "2026-12-09T10:00:00.000Z",
+    "views": 0,
+    "likes": 0,
+    "commentsCount": 0,
+    "featured": false,
+    "fullText": true,
+    "score": 4,
+    "dedupeKey": "foreign:10y88ck",
+    "rawTitle": "Fate of the Protect College Sports Act far from certain as House nears vote",
+    "status": "published",
+    "lang": "en"
+  },
+  {
+    "id": "n_1hhcd4g_mxg32hzg",
+    "slug": "milli-egitim-akademisi-ogretmen-yetistirme-egitimi-basvurulari-elektroni-1oyh5q",
+    "title": "Milli Eğitim akademisi öğretmen yetiştirme eğitimi başvuruları elektronik sistem üzerinden başladı",
+    "excerpt": "Milli Eğitim Bakanlığı bünyesinde faaliyete geçen Milli Eğitim Akademisi'nin hazırlık eğitimi başvuru süreci dijital ortamda resmen başlatıldı. Adayların başvuruda bulunabilmesi için 2026 MEB-AGS sınavından en az 50 puan alma şartı aranıyor.",
+    "body": [
+      "Google’da tercih edilen kaynak olarak ekleyin",
+      "## Haberin Devamı",
+      "Akademi için başvuru sürecinin tamamı elektronik ortamda yürütülecek. Belirlenen süre içinde tamamlanmayan başvurular dikkate alınmayacak. Adayların, başvuracakları alan için 2026 Milli Eğitim Bakanlığı Akademi Giriş Sınavı’ndan (2026-MEB-AGS) en az 50 puan almış olmaları gerekecek. Başvurular, adayların seçtikleri il veya ilçe milli eğitim müdürlüklerince elektronik ortamda incelenecek. Uygun bulunan başvurular onaylanacak, uygun bulunmayan başvurular ise gerekçesi belirtilerek reddedilecek. Başvuru durumunu takip etmek, adayların sorumluluğunda olacak.",
+      "## EN FAZLA KONTENJAN SINIF ÖĞRETMENLİĞİNE",
+      "Hazırlık eğitimi için en fazla kontenjan ayrılan ilk 5 alan, 3 bin 976 kontenjanla sınıf öğretmenliği, 2 bin 842 ile özel eğitim, bin 101 ile İngilizce, bin 59 ile rehberlik ve bin 51 ile din kültürü ve ahlak bilgisi oldu. Her alan için MEB-AGS puan üstünlüğüne göre kontenjan sayısı kadar asıl aday belirlenecek. Yedek adaylar ise asıl aday sayısının yüzde 10’u alınarak listelenecek. Puan eşitliği halinde bilgisayar kurasına başvurulacak.",
+      "## HAZIRLIK EĞİTİMİ 22 ŞUBAT’TA BAŞLAYACAK",
+      "Adaylar, hazırlık eğitiminin verileceği eğitim ve uygulama merkezlerine MEB-AGS puanları ve tercihleri doğrultusunda yerleştirilecek. Birden fazla merkezde eğitim verilecek alanlarda tercihler dikkate alınacak. Güvenlik soruşturması ve arşiv araştırması işlemlerinin tamamlanmasının ardından kayıt hakkı kazanan asıl adaylar 4 Şubat 2027’de ilan edilecek. Asıl adayların kayıt başvuruları 5 Şubat 2027’de başlayacak, 11 Şubat 2027 Perşembe günü saat 16.00’da sona erecek. Süresi içinde kayıt yaptırmayan asıl adayların yerine yedek adaylar çağrılacak. Kayıt hakkı kazanan yedek adaylar 15 Şubat’ta ilan edilecek. Yedek adayların kayıt başvuruları ise 16 Şubat 2027’de başlayıp 19 Şubat 2027 Cuma günü saat 16.00’da tamamlanacak. Kayıt işlemlerinin ardından hazırlık eğitimi 22 Şubat 2027’de başlayacak."
+    ],
+    "category": "meb",
+    "tags": [
+      "MEB AKADEMİ",
+      "ÖĞRETMEN ATAMA",
+      "MEB AGS"
+    ],
+    "source": {
+      "name": "Hürriyet",
+      "url": "https://www.hurriyet.com.tr/egitim/milli-egitim-akademisi-egitimleri-icin-basvurular-basladi-43407594",
+      "image": "/img/milli-e-itim-akademisi-e-itimleri-i-in-ba-vurular-ba-lad-1nfhzj.jpg"
+    },
+    "publishedAt": "2026-12-09T09:52:04.000Z",
+    "views": 0,
+    "likes": 0,
+    "commentsCount": 0,
+    "featured": true,
+    "fullText": true,
+    "score": 7.7,
+    "dedupeKey": "1oyh5q2",
+    "rawTitle": "Milli Eğitim Akademisi eğitimleri için başvurular başladı",
+    "status": "published",
+    "lang": "tr"
+  },
+  {
+    "id": "n_303bsq_mxg32hzl",
+    "slug": "i-ngiltere-nin-dunyaca-unlu-sanat-okulu-brit-school-da-eski-ogretmene-is-5l16wj",
+    "title": "İngiltere'nin dünyaca ünlü sanat okulu brıt school'da eski öğretmene istismar soruşturması",
+    "excerpt": "Adele, Amy Winehouse ve Jessie J gibi dünyaca tanınan sanatçıları yetiştiren İngiltere'deki prestijli BRIT School, 2000'li yıllara dayanan cinsel istismar suçlamasıyla sarsıldı. Gözaltına alınan eski bir öğretmen, yürütülen adli soruşturma kapsamında kefaletle serbest bırakıldı.",
+    "body": [
+      "Adele ve Amy Winehouse gibi sanatçıların okulunda öğretmene cinsel istismar suçlaması",
+      "Adele, Amy Winehouse, Jessie J gibi ünlü şarkıcıların eğitim aldığı İngiltere'deki sanat okulu, bu isimlerin eğitim aldığı dönemde yaşanan cinsel istismar iddiasıyla çalkalanıyor.",
+      "Adele ve Amy Winehouse gibi pek çok İngiliz sanatçıyı yetiştiren ünlü BRIT School'da eski bir öğretmen, öğrencileri geçmişte cinsel istismara maruz bırakmakla suçlanarak tutuklandı.",
+      "Yetkililer, İngiltere'nin Londra kentine bağlı Croydon bölgesinde bulunan ve sahne sanatları ile yaratıcı alanlara odaklanan okulda, çocuk istismarı iddialarına ilişkin devam eden bir soruşturma olduğunu doğruladı ve çok sayıda mağdura uzman polis memurları tarafından destek sağlandığını belirtti.",
+      "İddialar, okulun etkisinin zirvesinde olduğu, Adele, Leona Lewis ve Jessie J'in orada eğitim aldığı 2000'li yılların başlarına dayanıyor. İddiaların merkezindeki öğretmen, birkaç yıl önce okuldan ayrılmış olsa da başka yerlerde çalışmaya devam ediyor.",
+      "Londra Polis Teşkilatı sözcüsü, \"Dedektifler, 40'lı yaşlarında bir erkeği, güveni kötüye kullanma ve bir çocukla cinsel ilişkiye girme şüphesiyle tutukladı\" açıklamasını yaptı.",
+      "3 Aralık'ta tutuklanan öğretmenin daha sonra soruşturma devam ederken kefaletle serbest bırakıldığı öğrenildi. Söz konusu suçların 2001 ile 2005 yılları arasında işlendiği öne sürülüyor.",
+      "1991 yılında kurulan okul, İngiliz Milli Eğitim Bakanlığı ile Brit Ödülleri'nin yayınlarından elde edilen parayı her yıl dağıtan Brits Trust adlı hayır kurumu tarafından finanse ediliyor. 14 ila 19 yaşları arasındaki öğrenciler, tam bir akademik müfredatın yanı sıra müzik, drama veya dans eğitimi alıyorlar."
+    ],
+    "category": "yabanci",
+    "tags": [
+      "BRIT SCHOOL",
+      "İNGİLTERE",
+      "DÜNYA HABERLERİ"
+    ],
+    "source": {
+      "name": "Habertürk",
+      "url": "https://www.haberturk.com/magazin/adele-ve-amy-winehouse-gibi-sanatcilarin-okulunda-ogretmene-cinsel-istismar-suclamasi-3933547",
+      "image": "/img/retmenlerine-istismar-su-lamas-1owc37.jpg"
+    },
+    "publishedAt": "2026-12-09T09:10:27.000Z",
+    "views": 0,
+    "likes": 0,
+    "commentsCount": 0,
+    "featured": false,
+    "fullText": true,
+    "score": 5.6,
+    "dedupeKey": "5l16wj",
+    "rawTitle": "Öğretmenlerine istismar suçlaması",
+    "status": "published",
+    "lang": "tr"
+  },
+  {
     "id": "n_a9wsal_mxfwog2r",
     "slug": "corum-da-mebi-destekli-ikinci-turkiye-geneli-lgs-deneme-sinavi-es-zamanl-du7mvo",
     "title": "Çorum'da mebi destekli ikinci Türkiye geneli LGS deneme sınavı eş zamanlı yapıldı",
