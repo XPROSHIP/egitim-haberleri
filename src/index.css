@@ -216,13 +216,47 @@ html[data-reader-line='compact'] {
 html[data-reader-line='relaxed'] {
   --reader-line: 2;
 }
+@font-face {
+  font-family: 'Souvenir';
+  src: url('/fonts/souvenir_regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Souvenir';
+  src: url('/fonts/souvenir_bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Souvenir';
+  src: url('/fonts/souvenir_italic.ttf') format('truetype');
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Souvenir';
+  src: url('/fonts/souvenir_bold_italic.ttf') format('truetype');
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+
 html[data-reader-font='serif'] {
-  --reader-font: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;
+  --reader-font: 'Souvenir', ui-serif, Georgia, serif;
+  --font-display: 'Fraunces', ui-serif, Georgia, serif;
 }
 html[data-reader-font='serif'] .article-prose p,
-html[data-reader-font='serif'] .article-prose h2 {
-  font-family: var(--reader-font);
+html[data-reader-font='serif'] .article-prose li,
+html[data-reader-font='serif'] .article-prose blockquote {
+  font-family: 'Souvenir', ui-serif, Georgia, serif;
   letter-spacing: 0;
+}
+html[data-reader-font='serif'] .article-prose h2 {
+  font-family: 'Fraunces', ui-serif, Georgia, serif;
 }
 
 /* Üst çubuk ve çizgi gibi öğelerde ince, keskin sınırlar */
@@ -434,17 +468,92 @@ html[data-reader-font='serif'] .article-prose h2 {
   }
 }
 
-/* Yazı tipi tercihleri: Modern (Geist), Klasik (Fraunces), El Yazısı (Playpen Sans) */
+/* Yazı tipi tercihleri: Modern (Geist), Klasik (Başlıklar Fraunces + Metin Souvenir), El Yazısı (Kite One) */
 html[data-reader-font="serif"],
 html[data-reader-font="serif"] body,
 html[data-reader-font="serif"] .article-prose {
+  font-family: 'Souvenir', ui-serif, Georgia, serif;
+}
+html[data-reader-font="serif"] h1,
+html[data-reader-font="serif"] h2,
+html[data-reader-font="serif"] h3,
+html[data-reader-font="serif"] h4,
+html[data-reader-font="serif"] .font-display {
   font-family: 'Fraunces', ui-serif, Georgia, serif;
 }
 
 html[data-reader-font="handwriting"],
 html[data-reader-font="handwriting"] body,
-html[data-reader-font="handwriting"] .article-prose {
-  font-family: 'Playpen Sans', cursive, ui-sans-serif, sans-serif;
+html[data-reader-font="handwriting"] .article-prose,
+html[data-reader-font="handwriting"] h1,
+html[data-reader-font="handwriting"] h2,
+html[data-reader-font="handwriting"] h3,
+html[data-reader-font="handwriting"] h4,
+html[data-reader-font="handwriting"] .font-display {
+  font-family: 'Kite One', cursive, ui-sans-serif, sans-serif;
+}
+
+/* Haber kutuları için hover'da saat yönünde dönen altın çerçeve ışını */
+@property --gold-beam-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes gold-beam-spin {
+  to {
+    --gold-beam-angle: 360deg;
+  }
+}
+
+.gold-beam-card {
+  position: relative;
+  isolation: isolate;
+}
+
+.gold-beam-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--gold-beam-angle),
+    rgba(212, 175, 55, 0.22) 0deg,
+    rgba(212, 175, 55, 0.14) 245deg,
+    rgba(212, 175, 55, 0.45) 288deg,
+    #f5d061 328deg,
+    #fff4c2 346deg,
+    rgba(212, 175, 55, 0.25) 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 20;
+  transition: opacity 0.28s ease;
+}
+
+.gold-beam-card:hover {
+  border-color: rgba(212, 175, 55, 0.42);
+  box-shadow: 0 10px 28px -10px rgba(212, 175, 55, 0.28);
+}
+
+.gold-beam-card:hover::before {
+  opacity: 1;
+  animation: gold-beam-spin 2.4s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gold-beam-card:hover::before {
+    animation: none;
+  }
 }
 
 /* Görsel mikro-etkileşimler */

@@ -1,6 +1,16 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 import { Link } from 'react-router-dom'
+import { ChevronUp } from 'lucide-react'
 import { getCategory } from '../data/categories'
+import { useArticle } from '../lib/api'
 import { formatDate } from '../lib/format'
 import type { NewsItem } from '../types'
 import { CategoryBadge } from './NewsCard'
@@ -17,11 +27,33 @@ const fadeUp: CSSProperties = {
   animationFillMode: 'both',
 }
 
+interface DragSession {
+  pointerId: number
+  startX: number
+  startY: number
+  startOffset: number
+  lastY: number
+  lastTime: number
+  velocity: number
+  didDrag: boolean
+  downTime: number
+}
+
+function normalizeForCompare(s: string) {
+  return s
+    .toLocaleLowerCase('tr')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 /**
  * Instagram hikâyeleri benzeri tam ekran haber oynatıcı.
  *
- * Kontroller: sağ/sol yarıya tıklama, ok tuşları, boşluk (sonraki), Esc (kapat).
- * Her haber 6 saniye sonra kendiliğinden ilerler; son habere gelince kapanır.
+ * Kontroller:
+ * - Sağ/sol yarıya tıklama, ok tuşları, boşluk (sonraki), Esc (kapat).
+ * - Fare tekerleği (scroll) veya dokunmatik/fare ile yukarı-aşağı çekme:
+ *   haberin tam metnini görselin üzerine kaydırarak açar, ters yönde kapatır.
  */
 export function StoryViewer({
   open,
@@ -36,13 +68,109 @@ export function StoryViewer({
 }) {
   const [index, setIndex] = useState(startIndex)
   const indexRef = useRef(startIndex)
-  const [isPaused, setIsPaused] = useState(false)
+  const [isHolding, setIsHolding] = useState(false)
+  const [isDragging, setIsDragging] = useState(false)
+  const [isFullscreen, setIsFullscreen] = useState(false)
+  const enteredFullscreenRef = useRef(false)
+
+  useEffect(() => {
+    const syncFs = () => {
+      const doc = document as Document & { webkitFullscreenElement?: Element | null }
+      const active = Boolean(document.fullscreenElement || doc.webkitFullscreenElement)
+      setIsFullscreen(active)
+      if (!active) enteredFullscreenRef.current = false
+    }
+    syncFs()
+    document.addEventListener('fullscreenchange', syncFs)
+    document.addEventListener('webkitfullscreenchange', syncFs)
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFs)
+      document.removeEventListener('webkitfullscreenchange', syncFs)
+    }
+  }, [])
+
+  const exitFullscreenIfOwned = useCallback(() => {
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null
+      webkitExitFullscreen?: () => Promise<void> | void
+    }
+    if (enteredFullscreenRef.current && (document.fullscreenElement || doc.webkitFullscreenElement)) {
+      enteredFullscreenRef.current = false
+      if (document.exitFullscreen) void document.exitFullscreen().catch(() => {})
+      else if (doc.webkitExitFullscreen) void doc.webkitExitFullscreen()
+    }
+  }, [])
+
+  const handleClose = useCallback(() => {
+    exitFullscreenIfOwned()
+    onClose()
+  }, [exitFullscreenIfOwned, onClose])
+
+  const toggleFullscreen = useCallback(() => {
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null
+      webkitExitFullscreen?: () => Promise<void> | void
+    }
+    const el = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void
+    }
+    if (document.fullscreenElement || doc.webkitFullscreenElement) {
+      enteredFullscreenRef.current = false
+      if (document.exitFullscreen) void document.exitFullscreen().catch(() => {})
+      else if (doc.webkitExitFullscreen) void doc.webkitExitFullscreen()
+    } else {
+      enteredFullscreenRef.current = true
+      if (el.requestFullscreen) void el.requestFullscreen().catch(() => { enteredFullscreenRef.current = false })
+      else if (el.webkitRequestFullscreen) void el.webkitRequestFullscreen()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!open) exitFullscreenIfOwned()
+  }, [open, exitFullscreenIfOwned])
+
+  const [scrollOffset, setScrollOffset] = useState(0)
+  const scrollOffsetRef = useRef(0)
+  const maxScrollRef = useRef(0)
+  const momentumRafRef = useRef<number | null>(null)
+  const dragRef = useRef<DragSession | null>(null)
+
+  const frameRef = useRef<HTMLDivElement | null>(null)
+  const viewportRef = useRef<HTMLDivElement | null>(null)
+  const headerRef = useRef<HTMLDivElement | null>(null)
+  const contentRef = useRef<HTMLDivElement | null>(null)
+
+  const [metrics, setMetrics] = useState({
+    viewportH: 480,
+    headerH: 100,
+    contentH: 220,
+  })
 
   const clamp = useCallback((i: number, len: number) => Math.min(Math.max(i, 0), Math.max(len - 1, 0)), [])
+
+  const stopMomentum = useCallback(() => {
+    if (momentumRafRef.current !== null) {
+      window.cancelAnimationFrame(momentumRafRef.current)
+      momentumRafRef.current = null
+    }
+  }, [])
+
+  const applyScrollOffset = useCallback((nextVal: number) => {
+    const clamped = Math.min(Math.max(nextVal, 0), maxScrollRef.current)
+    scrollOffsetRef.current = clamped
+    setScrollOffset(clamped)
+  }, [])
 
   /** Belirtilen sıraya git; sonun dışındaysa hikâyeleri kapat */
   const goTo = useCallback(
     (target: number) => {
+      stopMomentum()
+      dragRef.current = null
+      setIsDragging(false)
+      setIsHolding(false)
+      scrollOffsetRef.current = 0
+      setScrollOffset(0)
+
       if (target >= items.length) {
         onClose()
         return
@@ -51,7 +179,7 @@ export function StoryViewer({
       indexRef.current = next
       setIndex(next)
     },
-    [clamp, items.length, onClose],
+    [clamp, items.length, onClose, stopMomentum],
   )
 
   const step = useCallback((delta: number) => goTo(indexRef.current + delta), [goTo])
@@ -68,14 +196,122 @@ export function StoryViewer({
     setLastOpen(open)
     setLastStart(startIndex)
     setIndex(open ? clamp(startIndex, items.length) : 0)
+    setScrollOffset(0)
+    scrollOffsetRef.current = 0
   }
 
-  /* Otomatik ilerleme — basılı tutulduğunda duraklar */
+  const activeIndex = clamp(index, items.length)
+  const item = items.length > 0 ? items[activeIndex] : undefined
+  const { item: fullItem, isLoading: bodyLoading } = useArticle(open && item ? item.slug : undefined)
+
+  /* Tam haber metni paragraflarını hazırla (özet + tekrar etmeyen gövde paragrafları) */
+  const extraParagraphs = useMemo(() => {
+    if (!item) return []
+    const rawBody = fullItem?.body && fullItem.body.length > 0 ? fullItem.body : item.body
+    if (!Array.isArray(rawBody) || rawBody.length === 0) return []
+
+    const excerptNorm = normalizeForCompare(item.excerpt || '')
+    const out: string[] = []
+
+    for (let i = 0; i < rawBody.length; i++) {
+      const p = String(rawBody[i] ?? '').trim()
+      if (!p) continue
+      if (i === 0 && excerptNorm) {
+        const firstNorm = normalizeForCompare(p)
+        const prefix = firstNorm.slice(0, 60)
+        const excPrefix = excerptNorm.slice(0, 60)
+        if (
+          firstNorm === excerptNorm ||
+          (prefix.length >= 25 && excerptNorm.includes(prefix)) ||
+          (excPrefix.length >= 25 && firstNorm.includes(excPrefix))
+        ) {
+          continue
+        }
+      }
+      out.push(p)
+    }
+    return out
+  }, [item, fullItem])
+
+  /* İçerik ve pencere boyutlarını ölç */
   useEffect(() => {
-    if (!open || items.length === 0 || isPaused) return
+    if (!open || !item) return
+
+    const measure = () => {
+      const vpH = viewportRef.current?.clientHeight || 480
+      const hdH = headerRef.current?.offsetHeight || 100
+      const ctH = contentRef.current?.scrollHeight || 220
+      setMetrics((prev) =>
+        prev.viewportH === vpH && prev.headerH === hdH && prev.contentH === ctH
+          ? prev
+          : { viewportH: vpH, headerH: hdH, contentH: ctH },
+      )
+    }
+
+    measure()
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
+    if (ro) {
+      if (viewportRef.current) ro.observe(viewportRef.current)
+      if (headerRef.current) ro.observe(headerRef.current)
+      if (contentRef.current) ro.observe(contentRef.current)
+    }
+    return () => ro?.disconnect()
+  }, [open, item?.id, extraParagraphs.length])
+
+  const collapsedH = Math.min(metrics.viewportH * 0.48, Math.max(150, metrics.headerH + 74))
+  const expandRange = Math.max(0, Math.min(metrics.contentH, metrics.viewportH) - collapsedH)
+  const maxScroll = Math.max(0, metrics.contentH - collapsedH)
+
+  useEffect(() => {
+    maxScrollRef.current = maxScroll
+    if (scrollOffsetRef.current > maxScroll) {
+      applyScrollOffset(maxScroll)
+    }
+  }, [maxScroll, applyScrollOffset])
+
+  const clampedOffset = Math.min(scrollOffset, maxScroll)
+  const panelHeight = Math.min(metrics.viewportH, collapsedH + clampedOffset)
+  const innerShift = Math.max(0, clampedOffset - expandRange)
+  const revealRatio =
+    expandRange > 0
+      ? Math.min(1, clampedOffset / expandRange)
+      : maxScroll > 0
+        ? Math.min(1, clampedOffset / maxScroll)
+        : 0
+
+  /* Otomatik ilerleme — basılı tutulduğunda, sürüklenirken veya metin kaydırılmışken duraklar */
+  const effectivelyPaused = isHolding || isDragging || clampedOffset > 4
+
+  useEffect(() => {
+    if (!open || items.length === 0 || effectivelyPaused) return
     const timer = window.setInterval(() => step(1), SLIDE_MS)
     return () => window.clearInterval(timer)
-  }, [open, items.length, step, isPaused])
+  }, [open, items.length, step, effectivelyPaused])
+
+  /* Fare tekerleği (scroll wheel) ile haber metnini görsel üzerinde kaydır */
+  useEffect(() => {
+    const el = frameRef.current
+    if (!open || !el) return
+
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      stopMomentum()
+      let dy = e.deltaY
+      if (e.deltaMode === 1) dy *= 28
+      else if (e.deltaMode === 2) dy *= 300
+      if (dy === 0) return
+      applyScrollOffset(scrollOffsetRef.current + dy * 0.9)
+    }
+
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [open, applyScrollOffset, stopMomentum])
+
+  /* Temizlik: kapanışta ya da unmount'ta animasyon döngüsünü durdur */
+  useEffect(() => {
+    if (!open) stopMomentum()
+    return () => stopMomentum()
+  }, [open, stopMomentum])
 
   /* Klavye kontrolleri */
   useEffect(() => {
@@ -120,25 +356,131 @@ export function StoryViewer({
     }
   }, [open, onClose])
 
-  if (!open || items.length === 0) return null
+  /* Dokunmatik & Fare basılı tutup yukarı-aşağı çekme + tek tıkla sağ/sol geçiş */
+  const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return
+    if ((e.target as HTMLElement).closest('a, button')) return
 
-  const item = items[clamp(index, items.length)]
+    stopMomentum()
+    setIsHolding(true)
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      startOffset: scrollOffsetRef.current,
+      lastY: e.clientY,
+      lastTime: performance.now(),
+      velocity: 0,
+      didDrag: false,
+      downTime: performance.now(),
+    }
+  }
+
+  const handlePointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current
+    if (!d || d.pointerId !== e.pointerId) return
+
+    const dyFromStart = d.startY - e.clientY
+    const dxFromStart = e.clientX - d.startX
+
+    if (!d.didDrag && Math.abs(dyFromStart) > 6 && Math.abs(dyFromStart) >= Math.abs(dxFromStart)) {
+      d.didDrag = true
+      setIsDragging(true)
+      try {
+        frameRef.current?.setPointerCapture?.(e.pointerId)
+      } catch {}
+    }
+
+    if (d.didDrag) {
+      const now = performance.now()
+      const dt = Math.max(1, now - d.lastTime)
+      const instV = (d.lastY - e.clientY) / dt
+      d.velocity = d.velocity * 0.4 + instV * 0.6
+      d.lastY = e.clientY
+      d.lastTime = now
+      applyScrollOffset(d.startOffset + dyFromStart)
+    }
+  }
+
+  const finishPointer = (e: ReactPointerEvent<HTMLDivElement>, cancelled = false) => {
+    const d = dragRef.current
+    if (!d || d.pointerId !== e.pointerId) return
+    dragRef.current = null
+    setIsHolding(false)
+    setIsDragging(false)
+
+    try {
+      if (frameRef.current?.hasPointerCapture?.(e.pointerId)) {
+        frameRef.current.releasePointerCapture(e.pointerId)
+      }
+    } catch {}
+
+    if (cancelled) return
+
+    if (d.didDrag) {
+      // Ataletli akıcı kaydırma (momentum glide)
+      let v = d.velocity * 16
+      if (Math.abs(v) > 0.6) {
+        const tick = () => {
+          v *= 0.91
+          const next = scrollOffsetRef.current + v
+          applyScrollOffset(next)
+          if (Math.abs(v) < 0.3 || next <= 0 || next >= maxScrollRef.current) {
+            momentumRafRef.current = null
+            return
+          }
+          momentumRafRef.current = window.requestAnimationFrame(tick)
+        }
+        momentumRafRef.current = window.requestAnimationFrame(tick)
+      }
+      return
+    }
+
+    // Dikey sürükleme yapılmadıysa ve kısa bir dokunuşsa: sol/sağ yarı ile haber değiştir
+    const elapsed = performance.now() - d.downTime
+    const totalMove = Math.hypot(e.clientX - d.startX, e.clientY - d.startY)
+    if (elapsed < 320 && totalMove < 10 && frameRef.current) {
+      const rect = frameRef.current.getBoundingClientRect()
+      const relX = (e.clientX - rect.left) / Math.max(1, rect.width)
+      step(relX < 0.5 ? -1 : 1)
+    }
+  }
+
+  if (!open || items.length === 0 || !item) return null
+
   const cat = getCategory(item.category)
   // Bir önceki kart arkada kalıp hafif küçülerek "destek" hissi verir.
-  const prev = index > 0 ? items[index - 1] : null
+  const prev = activeIndex > 0 ? items[activeIndex - 1] : null
+
+  const hasMoreBelow = clampedOffset < maxScroll - 8
+  const hasScrolledAbove = innerShift > 4
+  const contentMask =
+    hasScrolledAbove && hasMoreBelow
+      ? 'linear-gradient(to bottom, transparent 0%, black 18px, black calc(100% - 22px), transparent 100%)'
+      : hasScrolledAbove
+        ? 'linear-gradient(to bottom, transparent 0%, black 18px, black 100%)'
+        : hasMoreBelow
+          ? 'linear-gradient(to bottom, black 0%, black calc(100% - 22px), transparent 100%)'
+          : undefined
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`${cat.name} hikâyeleri — ${index + 1} / ${items.length}`}
+      aria-label={`${cat.name} hikâyeleri — ${activeIndex + 1} / ${items.length}`}
       className="fixed inset-0 z-50 bg-black/95 backdrop-blur"
     >
       {/* 9:16'ya yakın, ortalanmış hikâye karesi */}
-      <div className="relative mx-auto h-full w-full max-w-[480px] overflow-hidden bg-black">
-        {/* Arka kart (önceki haber) — kart desteği efekti.
-            Dikkat: burada eh-fade-up animasyonu kullanılmamalı; animasyon
-            bitişte opaklığı 1'e getirip mevcut kartın üstünü örtüyor. */}
+      <div
+        ref={frameRef}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={(e) => finishPointer(e, false)}
+        onPointerCancel={(e) => finishPointer(e, true)}
+        style={{ touchAction: 'none' }}
+        className="relative mx-auto h-full w-full max-w-[480px] cursor-grab select-none overflow-hidden bg-black active:cursor-grabbing"
+      >
+        {/* Arka kart (önceki haber) — kart desteği efekti. */}
         {prev && (
           <div
             key={`prev-${prev.id}`}
@@ -156,10 +498,10 @@ export function StoryViewer({
           </div>
         )}
 
-        {/* Görsel + karartma; haber değişince yeniden mount olup animasyona girer */}
+        {/* Görsel + dinamik karartma; haber değişince yeniden mount olup animasyona girer */}
         <div
           key={item.id}
-          className="animate-[eh-fade-up] absolute inset-0 transition-transform duration-300 ease-out"
+          className="animate-[eh-fade-up] pointer-events-none absolute inset-0 transition-transform duration-300 ease-out"
           style={fadeUp}
         >
           <Cover
@@ -168,32 +510,15 @@ export function StoryViewer({
             image={item.source.image}
             className="absolute inset-0 size-full"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-black/80" />
+          <div className="absolute inset-0 bg-gradient-to-t from-black via-black/55 to-black/80" />
+          <div
+            className="absolute inset-0 bg-black backdrop-blur-[2px] transition-opacity duration-150"
+            style={{ opacity: revealRatio * 0.82 }}
+          />
         </div>
 
-        {/* Ekranın sol/sağ yarısı: önceki / sonraki haber.
-            Basılı tutulduğunda Instagram gibi akışı duraklatır. */}
-        <button
-          type="button"
-          aria-label="Önceki haber"
-          onClick={() => step(-1)}
-          onPointerDown={() => setIsPaused(true)}
-          onPointerUp={() => setIsPaused(false)}
-          onPointerCancel={() => setIsPaused(false)}
-          className="absolute inset-y-0 left-0 z-20 w-1/2 cursor-pointer select-none"
-        />
-        <button
-          type="button"
-          aria-label="Sonraki haber"
-          onClick={() => step(1)}
-          onPointerDown={() => setIsPaused(true)}
-          onPointerUp={() => setIsPaused(false)}
-          onPointerCancel={() => setIsPaused(false)}
-          className="absolute inset-y-0 right-0 z-20 w-1/2 cursor-pointer select-none"
-        />
-
         {/* Üst bar: kategori adı, sayaç, ilerleme çubukları, kapatma */}
-        <div className="absolute inset-x-0 top-0 z-30 px-4 pt-4 pb-3">
+        <div className="pointer-events-auto absolute inset-x-0 top-0 z-30 bg-gradient-to-b from-black/80 via-black/45 to-transparent px-4 pt-4 pb-5">
           <div className="flex items-center gap-3">
             <span
               className="grid size-7 shrink-0 place-items-center rounded-full"
@@ -205,13 +530,23 @@ export function StoryViewer({
             <span className="truncate text-[0.8125rem] font-semibold text-white">{cat.name}</span>
 
             <span className="tnum ml-auto shrink-0 text-[0.75rem] font-medium text-white/60">
-              {index + 1} / {items.length}
+              {activeIndex + 1} / {items.length}
             </span>
 
             <button
               type="button"
+              aria-label={isFullscreen ? 'Tam ekrandan çık' : 'Tam ekran'}
+              title={isFullscreen ? 'Tam ekrandan çık' : 'Tam ekran'}
+              onClick={toggleFullscreen}
+              className="grid size-8 shrink-0 place-items-center rounded-full bg-white/10 text-white ring-1 ring-white/20 transition hover:bg-white/20"
+            >
+              <Icon name={isFullscreen ? 'Minimize2' : 'Maximize2'} size={16} />
+            </button>
+
+            <button
+              type="button"
               aria-label="Hikâyeleri kapat"
-              onClick={onClose}
+              onClick={handleClose}
               className="grid size-8 shrink-0 place-items-center rounded-full bg-white/10 text-white ring-1 ring-white/20 transition hover:bg-white/20"
             >
               <Icon name="X" size={18} />
@@ -225,15 +560,15 @@ export function StoryViewer({
                 key={n.id}
                 className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/25"
               >
-                {i < index ? (
+                {i < activeIndex ? (
                   <div className="size-full bg-white" />
-                ) : i === index ? (
+                ) : i === activeIndex ? (
                   <div
-                    key={`bar-${n.id}-${index}`}
+                    key={`bar-${n.id}-${activeIndex}`}
                     className="size-full origin-left bg-white"
                     style={{
                       animation: `story-progress ${SLIDE_MS}ms linear forwards`,
-                      animationPlayState: isPaused ? 'paused' : 'running',
+                      animationPlayState: effectivelyPaused ? 'paused' : 'running',
                     }}
                   />
                 ) : (
@@ -244,29 +579,114 @@ export function StoryViewer({
           </div>
         </div>
 
-        {/* Alt bilgi: rozet, başlık, özet, tarih ve "Habere Git" */}
+        {/* Orta görünüm alanı: üst bar (76px) ile alt işlem çubuğu (76px) arası */}
         <div
-          key={`${item.id}-meta`}
-          className="animate-[eh-fade-up] pointer-events-none absolute inset-x-0 bottom-0 z-30 p-5"
-          style={fadeUp}
+          ref={viewportRef}
+          className="pointer-events-none absolute inset-x-0 top-[76px] bottom-[76px] z-20 overflow-hidden"
         >
-          <CategoryBadge slug={item.category} size="sm" />
+          {/* Alt kısımdan yukarı doğru büyüyerek tam metni açan haber penceresi */}
+          <div
+            className="absolute inset-x-0 bottom-0 overflow-hidden px-5"
+            style={{
+              height: `${panelHeight}px`,
+              transition: isDragging ? 'none' : 'height 120ms ease-out',
+            }}
+          >
+            {/* İnce tutamaç ve ilk açılış ipucu */}
+            <div className="mb-2 flex flex-col items-center gap-1">
+              <span className="h-1 w-9 rounded-full bg-white/30" />
+              {clampedOffset <= 4 && (maxScroll > 12 || bodyLoading) && (
+                <span className="inline-flex items-center gap-1 text-[0.65rem] font-medium tracking-wide text-white/55">
+                  <ChevronUp size={11} />
+                  <span>Yukarı kaydır · Tam metin</span>
+                </span>
+              )}
+            </div>
 
-          <h2 className="mt-3 text-[1.625rem] leading-[1.18] font-extrabold tracking-tight text-white">
-            {item.title}
-          </h2>
+            <div
+              className="relative h-[calc(100%-26px)] overflow-hidden"
+              style={
+                contentMask
+                  ? {
+                      maskImage: contentMask,
+                      WebkitMaskImage: contentMask,
+                    }
+                  : undefined
+              }
+            >
+              <div
+                ref={contentRef}
+                key={`${item.id}-meta`}
+                className="animate-[eh-fade-up] pb-4 pr-2"
+                style={{
+                  ...fadeUp,
+                  transform: `translate3d(0, -${innerShift}px, 0)`,
+                  transition: isDragging ? 'none' : 'transform 120ms ease-out',
+                }}
+              >
+                <div ref={headerRef}>
+                  <CategoryBadge slug={item.category} size="sm" />
 
-          <p className="mt-2.5 line-clamp-3 text-[0.84375rem] leading-relaxed text-white/75">
-            {item.excerpt}
-          </p>
+                  <h2 className="mt-2.5 text-[1.5rem] leading-[1.18] font-extrabold tracking-tight text-white">
+                    {item.title}
+                  </h2>
 
-          <p className="tnum mt-3 flex flex-wrap items-center gap-1.5 text-[0.6875rem] text-white/50">
-            <span className="truncate">{item.source.name}</span>
-            <span>·</span>
-            <span>{formatDate(item.publishedAt, 'tr')}</span>
-          </p>
+                  <p className="tnum mt-2 flex flex-wrap items-center gap-1.5 text-[0.6875rem] text-white/55">
+                    <span className="truncate">{item.source.name}</span>
+                    <span>·</span>
+                    <span>{formatDate(item.publishedAt, 'tr')}</span>
+                  </p>
+                </div>
 
-          <div className="pointer-events-auto mt-4 flex items-center gap-2">
+                {/* Giriş / özet paragrafı */}
+                <p className="mt-3 text-[0.875rem] leading-relaxed text-white/85">
+                  {item.excerpt}
+                </p>
+
+                {/* Haberin tam metni (scroll / yukarı sürükleme ile görünür) */}
+                {extraParagraphs.length > 0 && (
+                  <div className="mt-3.5 space-y-3 border-t border-white/10 pt-3.5">
+                    {extraParagraphs.map((p, idx) =>
+                      p.startsWith('## ') ? (
+                        <h3
+                          key={idx}
+                          className="pt-1 text-[0.9375rem] font-bold leading-snug text-white"
+                        >
+                          {p.slice(3).trim()}
+                        </h3>
+                      ) : (
+                        <p key={idx} className="text-[0.875rem] leading-relaxed text-white/82">
+                          {p}
+                        </p>
+                      ),
+                    )}
+                  </div>
+                )}
+
+                {bodyLoading && extraParagraphs.length === 0 && (
+                  <p className="mt-3 text-[0.75rem] text-white/45">Haberin devamı yükleniyor…</p>
+                )}
+              </div>
+            </div>
+
+            {/* Sağ kenarda dikey okuma ilerleme göstergesi */}
+            {clampedOffset > 4 && maxScroll > 0 && (
+              <div
+                aria-hidden="true"
+                className="absolute top-3 right-1.5 bottom-2 w-[2.5px] overflow-hidden rounded-full bg-white/15"
+              >
+                <div
+                  className="w-full rounded-full bg-white/80"
+                  style={{ height: `${Math.max(10, Math.round((clampedOffset / maxScroll) * 100))}%` }}
+                />
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Sabit alt çubuk: Tam metni kaydırma ipucu + "Habere Git" + "Sonraki" */}
+        <div className="pointer-events-auto absolute inset-x-0 bottom-0 z-30 flex items-center justify-between gap-2 bg-gradient-to-t from-black via-black/90 to-transparent px-5 pt-4 pb-5">
+          <div className="flex items-center gap-2">
             <Link
               to={`/haber/${item.slug}`}
               onClick={onClose}
@@ -282,6 +702,31 @@ export function StoryViewer({
               Sonraki
             </button>
           </div>
+
+          {clampedOffset > 20 ? (
+            <button
+              type="button"
+              onClick={() => {
+                stopMomentum()
+                applyScrollOffset(0)
+              }}
+              className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[0.72rem] font-medium text-white/85 transition hover:bg-white/20"
+              title="Metni kapat / eski haline dön"
+            >
+              <Icon name="ChevronDown" size={14} />
+              <span>Aşağı</span>
+            </button>
+          ) : (maxScroll > 12 || bodyLoading) ? (
+            <button
+              type="button"
+              onClick={() => applyScrollOffset(Math.min(maxScroll || 180, expandRange || maxScroll || 180))}
+              className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1.5 text-[0.7rem] font-medium text-white/70 transition hover:bg-white/20 hover:text-white"
+              title="Yukarı kaydırarak tam metni oku"
+            >
+              <ChevronUp size={13} />
+              <span>Tam Metin</span>
+            </button>
+          ) : null}
         </div>
       </div>
     </div>

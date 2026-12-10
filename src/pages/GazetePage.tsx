@@ -1,7 +1,187 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import clsx from 'clsx'
 import { Icon } from '../components/Icon'
-import { useGazeteler, fetchGztMansetler, type TamSayiGazete, type MansetGazete } from '../lib/api'
+import { useStore } from '../lib/store'
+import { groupAndSortTamSayi, type GazeteFilter } from '../lib/gazeteSort'
+import { useGazeteler, fetchGztMansetler, refreshGazetelerAllWaves, type TamSayiGazete, type MansetGazete } from '../lib/api'
+import { getCachedPdfCover, isPlaceholderBannerThumb, renderPdfFirstPageUrl } from '../lib/pdfCover'
+
+interface CropSpec {
+  cleanUrl: string
+  xp: number
+  yp: number
+  wp: number
+  hp: number
+}
+
+function parseCropUrl(src: string): CropSpec | null {
+  if (!src || !src.includes('crop=')) return null
+  try {
+    const parsed = new URL(src, window.location.origin)
+    const raw = parsed.searchParams.get('crop')
+    if (!raw) return null
+    const parts = raw.split(',').map(Number)
+    if (parts.length !== 4 || parts.some((n) => Number.isNaN(n)) || parts[2] <= 0 || parts[3] <= 0) {
+      return null
+    }
+    parsed.searchParams.delete('crop')
+    const cleanUrl = /^https?:\/\//i.test(src) ? parsed.toString() : `${parsed.pathname}${parsed.search}`
+    return { cleanUrl, xp: parts[0], yp: parts[1], wp: parts[2], hp: parts[3] }
+  } catch {
+    return null
+  }
+}
+
+function PdfFirstPageThumb({
+  pdfUrl,
+  alt,
+  className = '',
+}: {
+  pdfUrl: string
+  alt: string
+  className?: string
+}) {
+  const hostRef = useRef<HTMLDivElement | null>(null)
+  const [imgUrl, setImgUrl] = useState<string>(() => getCachedPdfCover(pdfUrl))
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    const cached = getCachedPdfCover(pdfUrl)
+    if (cached) {
+      setImgUrl(cached)
+      return
+    }
+    const el = hostRef.current
+    if (!el || !pdfUrl) return
+    let cancelled = false
+    const startRender = () => {
+      void renderPdfFirstPageUrl(pdfUrl, 520).then((url) => {
+        if (cancelled) return
+        if (url) setImgUrl(url)
+        else setFailed(true)
+      })
+    }
+    if (typeof IntersectionObserver === 'undefined') {
+      startRender()
+      return () => { cancelled = true }
+    }
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          obs.disconnect()
+          startRender()
+        }
+      },
+      { rootMargin: '240px' },
+    )
+    obs.observe(el)
+    return () => {
+      cancelled = true
+      obs.disconnect()
+    }
+  }, [pdfUrl])
+
+  return (
+    <div ref={hostRef} className="flex h-full w-full items-center justify-center">
+      {imgUrl ? (
+        <img
+          src={imgUrl}
+          alt={alt}
+          draggable={false}
+          className={className}
+          loading="lazy"
+        />
+      ) : (
+        <div className="flex flex-col items-center justify-center gap-2 px-4 text-center text-muted">
+          <Icon name={failed ? 'Newspaper' : 'Loader2'} size={24} className={failed ? 'opacity-50' : 'animate-spin opacity-60'} />
+          <span className="text-[0.7rem] font-medium opacity-75">
+            {failed ? alt : 'İlk sayfa hazırlanıyor...'}
+          </span>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function CroppedCoverImg({
+  src,
+  alt,
+  className = '',
+  loading = 'lazy',
+  lightbox = false,
+  onError,
+}: {
+  src: string
+  alt: string
+  className?: string
+  loading?: 'lazy' | 'eager'
+  lightbox?: boolean
+  onError?: () => void
+}) {
+  const crop = useMemo(() => parseCropUrl(src), [src])
+  const [natSize, setNatSize] = useState<{ w: number; h: number } | null>(null)
+
+  if (!crop) {
+    return (
+      <img
+        src={src}
+        alt={alt}
+        referrerPolicy="no-referrer"
+        draggable={false}
+        onError={onError}
+        style={lightbox ? { maxWidth: '92vw', maxHeight: '85vh' } : undefined}
+        className={className}
+        loading={loading}
+      />
+    )
+  }
+
+  const cropRatio = natSize
+    ? (natSize.w * crop.wp) / (natSize.h * crop.hp)
+    : crop.wp / (crop.hp * 1.45)
+  const cardRatio = 1 / 1.55
+  const frameStyle = lightbox
+    ? {
+        width: `min(90vw, calc(84vh * ${cropRatio.toFixed(4)}))`,
+        aspectRatio: cropRatio.toFixed(4),
+      }
+    : cropRatio >= cardRatio
+      ? { width: '100%', aspectRatio: cropRatio.toFixed(4) }
+      : { height: '100%', aspectRatio: cropRatio.toFixed(4) }
+
+  return (
+    <div
+      className={clsx(
+        'relative overflow-hidden',
+        lightbox && 'rounded-md shadow-2xl',
+      )}
+      style={frameStyle}
+    >
+      <img
+        src={crop.cleanUrl}
+        alt={alt}
+        referrerPolicy="no-referrer"
+        draggable={false}
+        onLoad={(e) => {
+          const { naturalWidth: w, naturalHeight: h } = e.currentTarget
+          if (w > 0 && h > 0) setNatSize({ w, h })
+        }}
+        onError={onError}
+        style={{
+          position: 'absolute',
+          maxWidth: 'none',
+          maxHeight: 'none',
+          width: `${(10000 / crop.wp).toFixed(4)}%`,
+          height: `${(10000 / crop.hp).toFixed(4)}%`,
+          left: `${(-(crop.xp / crop.wp) * 100).toFixed(4)}%`,
+          top: `${(-(crop.yp / crop.hp) * 100).toFixed(4)}%`,
+          objectFit: 'fill',
+        }}
+        loading={loading}
+      />
+    </div>
+  )
+}
 
 const TR_MONTHS_NAMES = [
   'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
@@ -104,6 +284,8 @@ function readGazeteLockRemaining(): number {
 }
 
 export function GazetePage() {
+  const { resolvedTheme } = useStore()
+  const logoSrc = resolvedTheme === 'dark' ? '/zen-gazete-dark.png' : '/zen-gazete-light.png'
   const [unlocked, setUnlocked] = useState(false)
   const [pin, setPin] = useState('')
   const [remainingSec, setRemainingSec] = useState<number>(() => readGazeteLockRemaining())
@@ -151,11 +333,14 @@ export function GazetePage() {
   return (
     <div className="mx-auto flex min-h-[70vh] max-w-md items-center justify-center px-4 py-12">
       <div className="w-full rounded-2xl border border-line bg-surface p-7 shadow-xl sm:p-8">
-        <div className="mx-auto mb-5 grid size-12 place-items-center rounded-full border border-line bg-surface-2 text-fg">
-          <Icon name="Lock" size={20} />
+        <div className="mb-4 flex justify-center">
+          <img src={logoSrc} alt="ZEN Gazete" className="h-11 w-auto object-contain" />
+        </div>
+        <div className="mx-auto mb-4 grid size-10 place-items-center rounded-full border border-line bg-surface-2 text-fg">
+          <Icon name="Lock" size={18} />
         </div>
 
-        <h1 className="text-center text-xl font-bold tracking-tight text-fg">eGazete Arşivi</h1>
+        <h1 className="text-center text-lg font-bold tracking-tight text-fg">eGazete Arşivi</h1>
         <p className="mt-1.5 text-center text-sm text-muted">
           Günlük gazete ve dergilere erişmek için şifreyi girin.
         </p>
@@ -209,7 +394,22 @@ export function GazetePage() {
 }
 
 function GazeteContent() {
+  const { resolvedTheme } = useStore()
+  const logoSrc = resolvedTheme === 'dark' ? '/zen-gazete-dark.png' : '/zen-gazete-light.png'
   const { data, isLoading, isError, refetch } = useGazeteler()
+  const [refreshingAll, setRefreshingAll] = useState(false)
+  const [tamSayiFilter, setTamSayiFilter] = useState<GazeteFilter>('ALL')
+
+  async function handleHardRefresh() {
+    if (refreshingAll) return
+    setRefreshingAll(true)
+    try {
+      await refreshGazetelerAllWaves()
+      await refetch()
+    } finally {
+      setRefreshingAll(false)
+    }
+  }
 
   // Lightbox state
   const [lightboxImgError, setLightboxImgError] = useState(false)
@@ -240,14 +440,23 @@ function GazeteContent() {
         pageIndex: 0,
       })
     } else {
+      const resolvedThumb = isPlaceholderBannerThumb(g.thumb)
+        ? getCachedPdfCover(g.pdf)
+        : g.thumb
       setActiveCover({
         name: cleanName,
         date: cleanDate,
-        fullUrl: g.thumb,
+        fullUrl: resolvedThumb,
         pdfUrl: g.pdf,
         index: idx,
         listType: 'tam',
       })
+      if (!resolvedThumb && g.pdf) {
+        void renderPdfFirstPageUrl(g.pdf, 900).then((url) => {
+          if (!url) return
+          setActiveCover((prev) => (prev && prev.pdfUrl === g.pdf ? { ...prev, fullUrl: url } : prev))
+        })
+      }
     }
   }
 
@@ -467,6 +676,8 @@ function GazeteContent() {
             let reqUrl = imgUrl
             if (imgUrl.startsWith('/api/proxy-image') || imgUrl.startsWith('/')) {
               reqUrl = `${BASE}${imgUrl}`
+            } else if (BASE && imgUrl.startsWith(BASE)) {
+              reqUrl = imgUrl
             } else if (attempt === 0 && imgUrl.includes('blob.core.windows.net')) {
               reqUrl = imgUrl
             } else if (!imgUrl.includes('/api/proxy-image')) {
@@ -568,30 +779,34 @@ function GazeteContent() {
           } catch (embedErr) {
             console.warn(`[${g.name} PDF] Sayfa ${i + 1} embed hatası:`, embedErr)
             const page = pdfDoc.addPage([defaultWidth, defaultHeight])
+            try {
+              page.drawText(`[ ${safeTitle} - Sayfa ${i + 1} ]`, {
+                x: 50,
+                y: defaultHeight / 2 + 20,
+                size: 22,
+              })
+              page.drawText('Gorsel PDF formatina donusturulemedi.', {
+                x: 50,
+                y: defaultHeight / 2 - 15,
+                size: 15,
+              })
+            } catch {}
+          }
+        } else {
+          // Yayıncı sunucusunda eksik olan sayfa için yer tutucu ekle (numaralandırma kaymasın)
+          const page = pdfDoc.addPage([defaultWidth, defaultHeight])
+          try {
             page.drawText(`[ ${safeTitle} - Sayfa ${i + 1} ]`, {
               x: 50,
               y: defaultHeight / 2 + 20,
               size: 22,
             })
-            page.drawText('Gorsel PDF formatina donusturulemedi.', {
+            page.drawText('Bu sayfa yayinci CDN sunucusunda henuz bulunamadi.', {
               x: 50,
               y: defaultHeight / 2 - 15,
               size: 15,
             })
-          }
-        } else {
-          // Yayıncı sunucusunda eksik olan sayfa için yer tutucu ekle (numaralandırma kaymasın)
-          const page = pdfDoc.addPage([defaultWidth, defaultHeight])
-          page.drawText(`[ ${safeTitle} - Sayfa ${i + 1} ]`, {
-            x: 50,
-            y: defaultHeight / 2 + 20,
-            size: 22,
-          })
-          page.drawText('Bu sayfa yayinci CDN sunucusunda henuz bulunamadi.', {
-            x: 50,
-            y: defaultHeight / 2 - 15,
-            size: 15,
-          })
+          } catch {}
         }
       }
 
@@ -748,7 +963,21 @@ function GazeteContent() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [activeCover, data])
 
-  const tamSayiList = data?.tam_sayi ?? []
+  const tamSayiSections = useMemo(
+    () => groupAndSortTamSayi(data?.tam_sayi ?? []),
+    [data?.tam_sayi],
+  )
+  const visibleTamSayiSections = useMemo(
+    () =>
+      tamSayiFilter === 'ALL'
+        ? tamSayiSections
+        : tamSayiSections.filter((s) => s.category === tamSayiFilter),
+    [tamSayiSections, tamSayiFilter],
+  )
+  const tamSayiList = useMemo(
+    () => tamSayiSections.flatMap((s) => s.items),
+    [tamSayiSections],
+  )
   const dergilerList = data?.dergiler ?? []
   const mansetList = useMemo(() => {
     const list = data?.mansetler ?? []
@@ -772,10 +1001,11 @@ function GazeteContent() {
     setLightboxImgError(false)
     if (activeCover.listType === 'tam') {
       const g = item as TamSayiGazete
+      const nextUrl = g.pages?.[0]?.img || (isPlaceholderBannerThumb(g.thumb) ? getCachedPdfCover(g.pdf) : g.thumb)
       setActiveCover({
         name: g.name.replace(/\s+Gazetesi?$/i, ''),
         date: formatDisplayDate(g.date),
-        fullUrl: g.pages?.[0]?.img || g.thumb,
+        fullUrl: nextUrl,
         pdfUrl: g.pdf,
         index: nextIdx,
         listType: 'tam',
@@ -819,10 +1049,11 @@ function GazeteContent() {
     setLightboxImgError(false)
     if (activeCover.listType === 'tam') {
       const g = item as TamSayiGazete
+      const prevUrl = g.pages?.[0]?.img || (isPlaceholderBannerThumb(g.thumb) ? getCachedPdfCover(g.pdf) : g.thumb)
       setActiveCover({
         name: g.name.replace(/\s+Gazetesi?$/i, ''),
         date: formatDisplayDate(g.date),
-        fullUrl: g.pages?.[0]?.img || g.thumb,
+        fullUrl: prevUrl,
         pdfUrl: g.pdf,
         index: prevIdx,
         listType: 'tam',
@@ -853,31 +1084,30 @@ function GazeteContent() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      {/* Üst Başlık & Bilgi */}
+      {/* Üst Başlık & Logo */}
       <div className="mb-8 border-b border-line pb-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-accent uppercase">
-              <Icon name="Newspaper" size={16} />
-              <span>Günlük Basın & Arşiv</span>
-            </div>
-            <h1 className="mt-1.5 font-display text-2xl font-black tracking-tight text-fg sm:text-3xl lg:text-4xl">
-              e-Gazete & Günün Manşetleri
-            </h1>
-            <p className="mt-2 text-sm text-muted">
-              Türkiye ulusal basınının en güncel sayıları, tam sayfa PDF sürümleri ve yüksek çözünürlüklü ilk sayfa manşetleri.
+            <img
+              src={logoSrc}
+              alt="ZEN Gazete"
+              className="h-11 w-auto object-contain sm:h-14"
+            />
+            <p className="mt-2.5 text-sm text-muted">
+              Ulusal, Çorum ve yerel basının en güncel sayıları, tam sayfa PDF sürümleri ve yüksek çözünürlüklü ilk sayfa manşetleri.
             </p>
           </div>
 
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => refetch()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-fg shadow-xs transition hover:bg-surface-2"
-              title="Yenile"
+              onClick={handleHardRefresh}
+              disabled={refreshingAll}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-medium text-fg shadow-xs transition hover:bg-surface-2 disabled:opacity-60"
+              title="Tüm gazeteleri canlı olarak yeniden tara"
             >
-              <Icon name="RotateCw" size={14} className={isLoading ? 'animate-spin' : ''} />
-              <span>Yenile</span>
+              <Icon name="RotateCw" size={14} className={isLoading || refreshingAll ? 'animate-spin' : ''} />
+              <span>{refreshingAll ? 'Taranıyor…' : 'Yenile'}</span>
             </button>
           </div>
         </div>
@@ -905,10 +1135,10 @@ function GazeteContent() {
 
       {!isLoading && !isError && (
         <div className="space-y-12">
-          {/* BÖLÜM 1: TAM SAYI e-GAZETELER (PDF) */}
+          {/* BÖLÜM 1: TAM SAYI e-GAZETELER (KATEGORİLİ & GÜNCEL SIRALI) */}
           {tamSayiList.length > 0 && (
-            <section>
-              <div className="mb-5 flex items-center justify-between">
+            <section className="space-y-8">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                   <span className="flex h-6 w-6 items-center justify-center rounded-md bg-accent text-white">
                     <Icon name="FileText" size={14} />
@@ -917,138 +1147,194 @@ function GazeteContent() {
                     Tam Sayı e-Gazeteler (PDF)
                   </h2>
                 </div>
-                <span className="text-xs font-medium text-muted">Tam baskı, tüm sayfalar</span>
+
+                {/* Kategori Filtre Hapları */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(
+                    [
+                      { key: 'ALL', label: `Tümü (${tamSayiList.length})` },
+                      {
+                        key: 'ULUSAL',
+                        label: `Ulusal (${tamSayiSections.find((s) => s.category === 'ULUSAL')?.items.length ?? 0})`,
+                      },
+                      {
+                        key: 'CORUM',
+                        label: `Çorum (${tamSayiSections.find((s) => s.category === 'CORUM')?.items.length ?? 0})`,
+                      },
+                      {
+                        key: 'YEREL',
+                        label: `Yerel (${tamSayiSections.find((s) => s.category === 'YEREL')?.items.length ?? 0})`,
+                      },
+                    ] as const
+                  ).map((pill) => (
+                    <button
+                      key={pill.key}
+                      type="button"
+                      onClick={() => setTamSayiFilter(pill.key)}
+                      className={clsx(
+                        'rounded-full px-3 py-1 text-xs font-bold transition',
+                        tamSayiFilter === pill.key
+                          ? 'bg-accent text-white shadow-xs'
+                          : 'border border-line bg-surface text-muted hover:bg-surface-2 hover:text-fg',
+                      )}
+                    >
+                      {pill.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-                {tamSayiList.map((g, idx) => {
-                  const cleanName = g.name.replace(/\s+Gazetesi?$/i, '').toLocaleUpperCase('tr-TR')
-                  const cleanDate = formatDisplayDate(g.date)
-                  const pdfState = getGazetePdfState(g.name)
+              {visibleTamSayiSections.map((section) => (
+                <div key={section.category} className="space-y-4">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line-soft pb-2">
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-extrabold tracking-wide text-fg uppercase sm:text-base">
+                        {section.label}
+                      </h3>
+                      <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[0.68rem] font-bold text-accent">
+                        {section.items.length}
+                      </span>
+                    </div>
+                    <span className="text-xs text-muted">{section.subtitle}</span>
+                  </div>
 
-                  return (
-                    <div
-                      key={g.id || g.name}
-                      className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-line bg-surface p-4 sm:p-3.5 shadow-2xs transition duration-200 hover:-translate-y-1 hover:border-accent/40 hover:shadow-lg max-w-md mx-auto w-full sm:max-w-none"
-                    >
-                      {/* Üst Bilgi Barı: Gazete Adı, Tarih ve Rozet */}
-                      <div>
-                        <div className="mb-2 flex items-center justify-between gap-2">
-                          <h3 className="truncate text-lg font-black tracking-wide text-fg group-hover:text-accent sm:text-base">
-                            {cleanName}
-                          </h3>
-                          <span className="shrink-0 rounded-full bg-accent/15 px-2.5 py-0.5 text-[0.7rem] font-bold tracking-wider text-accent uppercase">
-                            Tam Baskı
-                          </span>
-                        </div>
+                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+                    {section.items.map((g) => {
+                      const flatIdx = tamSayiList.indexOf(g)
+                      const cleanName = g.name.replace(/\s+Gazetesi?$/i, '').toLocaleUpperCase('tr-TR')
+                      const cleanDate = formatDisplayDate(g.date)
+                      const pdfState = getGazetePdfState(g.name)
 
-                        <div className="mb-3 flex items-center justify-between text-xs text-muted">
-                          <span className="font-medium">{cleanDate}</span>
-                          {g.pages && g.pages.length > 0 && (
-                            <span className="shrink-0 rounded-md bg-surface-2 px-2 py-0.5 text-[0.72rem] font-semibold text-fg/80">
-                              {g.pages.length} Sayfa
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Dikey Kapak Görseli: Gerçek Gazete Oranı (aspect-[1/1.42]) */}
+                      return (
                         <div
-                          className="relative aspect-[1/1.42] w-full cursor-pointer overflow-hidden rounded-xl border border-line-soft bg-surface-2 shadow-xs"
-                          onClick={() => openLightboxForGazete(g, idx)}
-                          title="Büyütmek için tıklayın"
+                          key={g.id || g.name}
+                          className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-line bg-surface p-4 sm:p-3.5 shadow-2xs transition duration-200 hover:-translate-y-1 hover:border-accent/40 hover:shadow-lg max-w-md mx-auto w-full sm:max-w-none"
                         >
-                          <img
-                            src={g.thumb}
-                            alt={cleanName}
-                            referrerPolicy="no-referrer"
-                            className="h-full w-full object-cover object-top transition duration-300 group-hover:scale-103"
-                            loading="lazy"
-                          />
-                          <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 backdrop-blur-[1px] transition duration-200 group-hover:opacity-100">
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-xs font-bold text-neutral-900 shadow-md">
-                              <Icon name="Maximize2" size={13} />
-                              <span>Büyüt</span>
-                            </span>
+                          {/* Üst Bilgi Barı: Ortalı Gazete Adı, Tarih ve Sayfa Sayısı */}
+                          <div>
+                            <div className="mb-1.5 text-center">
+                              <h4
+                                className="truncate text-lg font-black tracking-wide text-fg group-hover:text-accent sm:text-base"
+                                title={g.name}
+                              >
+                                {cleanName}
+                              </h4>
+                            </div>
+
+                            <div className="mb-3 flex items-center justify-center gap-2 text-xs text-muted">
+                              <span className="font-medium">{cleanDate}</span>
+                              {g.pages && g.pages.length > 0 && (
+                                <span className="shrink-0 rounded-md bg-surface-2 px-2 py-0.5 text-[0.72rem] font-semibold text-fg/80">
+                                  {g.pages.length} Sayfa
+                                </span>
+                              )}
+                            </div>
+
+                            {/* Dikey Kapak Görseli (Kırpmasız aspect-[1/1.55]) */}
+                            <div
+                              className="relative flex aspect-[1/1.55] w-full cursor-pointer items-center justify-center overflow-hidden rounded-xl border border-line-soft bg-surface-2 shadow-xs"
+                              onClick={() => openLightboxForGazete(g, flatIdx >= 0 ? flatIdx : 0)}
+                              title="Büyütmek için tıklayın"
+                            >
+                              {isPlaceholderBannerThumb(g.thumb) && g.pdf ? (
+                                <PdfFirstPageThumb
+                                  pdfUrl={g.pdf}
+                                  alt={cleanName}
+                                  className="h-full w-full object-contain transition duration-300 group-hover:scale-103"
+                                />
+                              ) : (
+                                <CroppedCoverImg
+                                  src={g.thumb}
+                                  alt={cleanName}
+                                  className="h-full w-full object-contain transition duration-300 group-hover:scale-103"
+                                  loading="lazy"
+                                />
+                              )}
+                              <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 backdrop-blur-[1px] transition duration-200 group-hover:opacity-100">
+                                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-xs font-bold text-neutral-900 shadow-md">
+                                  <Icon name="Maximize2" size={13} />
+                                  <span>Büyüt</span>
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Alt İşlem Düğmeleri: Oku ve İndir */}
+                          <div className="mt-3.5 flex items-center gap-2 border-t border-line-soft pt-3">
+                            {g.pages && g.pages.length > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() => openLightboxForGazete(g, flatIdx >= 0 ? flatIdx : 0)}
+                                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-accent/90 sm:py-2"
+                                title="Gazeteyi Sayfa Sayfa Oku"
+                              >
+                                <Icon name="BookOpen" size={14} />
+                                <span>Oku ({g.pages.length} Syf)</span>
+                              </button>
+                            ) : g.pdf ? (
+                              <a
+                                href={g.pdf}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-accent/90 sm:py-2"
+                                title="Resmi PDF Oku"
+                              >
+                                <Icon name="BookOpen" size={14} />
+                                <span>Oku</span>
+                              </a>
+                            ) : (
+                              <span className="flex-1 text-center text-xs text-faint">Hazırlanıyor</span>
+                            )}
+
+                            {g.pages && g.pages.length > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() => handleDownloadPagesPdf(g)}
+                                disabled={pdfState.status === 'loading'}
+                                className={clsx(
+                                  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-line px-3.5 py-2.5 text-xs font-bold transition sm:py-2',
+                                  pdfState.status === 'ready'
+                                    ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                                    : 'bg-surface-2 text-fg hover:bg-surface-3',
+                                )}
+                                title="Tüm Sayfaları PDF Olarak İndir"
+                              >
+                                <Icon
+                                  name={
+                                    pdfState.status === 'loading'
+                                      ? 'Clock'
+                                      : pdfState.status === 'ready'
+                                        ? 'CheckCircle'
+                                        : 'Download'
+                                  }
+                                  size={14}
+                                />
+                                <span>
+                                  {pdfState.status === 'idle' && 'İndir'}
+                                  {pdfState.status === 'loading' && pdfState.progress}
+                                  {pdfState.status === 'ready' && 'İndi'}
+                                </span>
+                              </button>
+                            ) : g.pdf ? (
+                              <a
+                                href={g.pdf}
+                                download
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-line bg-surface-2 px-3.5 py-2.5 text-xs font-bold text-fg transition hover:bg-surface-3 sm:py-2"
+                                title="PDF İndir"
+                              >
+                                <Icon name="Download" size={14} />
+                                <span>İndir</span>
+                              </a>
+                            ) : null}
                           </div>
                         </div>
-                      </div>
-
-                      {/* Alt İşlem Düğmeleri: Oku ve İndir (Yan Yana, Sabit ve Dengeli) */}
-                      <div className="mt-3.5 flex items-center gap-2 border-t border-line-soft pt-3">
-                        {/* Oku Düğmesi */}
-                        {g.pages && g.pages.length > 0 ? (
-                          <button
-                            type="button"
-                            onClick={() => openLightboxForGazete(g, idx)}
-                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-accent/90 sm:py-2"
-                            title="Gazeteyi Sayfa Sayfa Oku"
-                          >
-                            <Icon name="BookOpen" size={14} />
-                            <span>Oku ({g.pages.length} Syf)</span>
-                          </button>
-                        ) : g.pdf ? (
-                          <a
-                            href={g.pdf}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-accent/90 sm:py-2"
-                            title="Resmi PDF Oku"
-                          >
-                            <Icon name="BookOpen" size={14} />
-                            <span>Oku</span>
-                          </a>
-                        ) : (
-                          <span className="flex-1 text-center text-xs text-faint">Hazırlanıyor</span>
-                        )}
-
-                        {/* İndir Düğmesi */}
-                        {g.pages && g.pages.length > 0 ? (
-                          <button
-                            type="button"
-                            onClick={() => handleDownloadPagesPdf(g)}
-                            disabled={pdfState.status === 'loading'}
-                            className={clsx(
-                              'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-line px-3.5 py-2.5 text-xs font-bold transition sm:py-2',
-                              pdfState.status === 'ready'
-                                ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-                                : 'bg-surface-2 text-fg hover:bg-surface-3',
-                            )}
-                            title="Tüm Sayfaları PDF Olarak İndir"
-                          >
-                            <Icon
-                              name={
-                                pdfState.status === 'loading'
-                                ? 'Clock'
-                                : pdfState.status === 'ready'
-                                  ? 'CheckCircle'
-                                  : 'Download'
-                              }
-                              size={14}
-                            />
-                            <span>
-                              {pdfState.status === 'idle' && 'İndir'}
-                              {pdfState.status === 'loading' && pdfState.progress}
-                              {pdfState.status === 'ready' && 'İndir'}
-                            </span>
-                          </button>
-                        ) : g.pdf ? (
-                          <a
-                            href={g.pdf}
-                            download
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-line bg-surface-2 px-3.5 py-2.5 text-xs font-bold text-fg transition hover:bg-surface-3 sm:py-2"
-                            title="PDF İndir"
-                          >
-                            <Icon name="Download" size={14} />
-                            <span>İndir</span>
-                          </a>
-                        ) : null}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              ))}
             </section>
           )}
 
@@ -1138,12 +1424,12 @@ function GazeteContent() {
                   }}
                   className="group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border border-line bg-surface p-2 shadow-2xs transition duration-200 hover:-translate-y-1 hover:border-accent/40 hover:shadow-lg"
                 >
-                  <div className="relative aspect-3/4 w-full overflow-hidden rounded-lg bg-surface-2">
+                  <div className="relative flex aspect-[1/1.55] w-full items-center justify-center overflow-hidden rounded-lg bg-surface-2">
                     <img
                       src={m.thumb}
                       alt={`${m.name} Manşeti`}
                       referrerPolicy="no-referrer"
-                      className="h-full w-full object-cover object-top transition duration-300 group-hover:scale-104"
+                      className="h-full w-full object-contain transition duration-300 group-hover:scale-104"
                       loading="lazy"
                     />
                     <div className="absolute inset-0 bg-black/40 opacity-0 transition group-hover:opacity-100 flex items-center justify-center">
@@ -1153,12 +1439,10 @@ function GazeteContent() {
                     </div>
                   </div>
 
-                  <div className="mt-2.5 px-1 pb-1">
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="truncate text-xs font-bold text-fg group-hover:text-accent">
-                        {m.name}
-                      </span>
-                    </div>
+                  <div className="mt-2.5 px-1 pb-1 text-center">
+                    <span className="block truncate text-xs font-bold text-fg group-hover:text-accent">
+                      {m.name}
+                    </span>
                     <div className="mt-0.5 text-[0.7rem] text-faint truncate">{m.date}</div>
                   </div>
                 </div>
@@ -1491,17 +1775,13 @@ function GazeteContent() {
                     <p className="mt-1 text-xs text-white/60">Yayıncı sunucusu görseli yüklediğinde otomatik görüntülenecektir.</p>
                   </div>
                 ) : (
-                  <img
+                  <CroppedCoverImg
                     src={activeCover.fullUrl}
                     alt={`${activeCover.name} Gazete Manşeti`}
-                    referrerPolicy="no-referrer"
-                    draggable={false}
-                    onError={() => setLightboxImgError(true)}
-                    style={{
-                      maxWidth: '92vw',
-                      maxHeight: '85vh',
-                    }}
                     className="pointer-events-none select-none rounded-md object-contain shadow-2xl"
+                    loading="eager"
+                    lightbox
+                    onError={() => setLightboxImgError(true)}
                   />
                 )}
               </div>

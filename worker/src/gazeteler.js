@@ -1366,22 +1366,51 @@ async function fetchMansetler(prevMap = {}) {
     console.warn('[gazeteler] gazeteoku toplu okuma hatasi:', String(err?.message ?? err).slice(0, 100))
   }
 
-  // 2. Yeni Asır e-Gazete
+  // 2. Yeni Asır e-Gazete (lazy data-src + bugunku-yeniasir yedek)
   try {
+    let yeniAsirSet = false
     if (yeniAsirRes.status === 'fulfilled' && yeniAsirRes.value.ok) {
       const html = await yeniAsirRes.value.text()
-      const imgTagM = html.match(/<img[^>]+id=["']newspaperImg["'][^>]*>/i)
-      const srcM = (imgTagM?.[0] || html).match(/src=["'](\/eGazete\/image\/[^"']+)["']/i)
+      const srcM =
+        html.match(/(?:data-src|src)=["'](\/eGazete\/(?:image|thumbImage)\/www_yeniasir_com_tr\/[^"']+)["']/i) ||
+        html.match(/(?:data-src|src)=["'](\/eGazete\/(?:image|thumbImage)\/[^"']+)["']/i)
       if (srcM) {
-        const absUrl = `https://egazete.yeniasir.com.tr${srcM[1]}`
-        const proxied = `/api/proxy-image?url=${encodeURIComponent(absUrl)}`
+        const rawPath = srcM[1]
+        const fullPath = rawPath.replace('/eGazete/thumbImage/', '/eGazete/image/')
+        const fullAbs = `https://egazete.yeniasir.com.tr${fullPath}`
+        const thumbAbs = `https://egazete.yeniasir.com.tr${rawPath}`
+        const fullProxied = `/api/proxy-image?url=${encodeURIComponent(fullAbs)}`
+        const thumbProxied = `/api/proxy-image?url=${encodeURIComponent(thumbAbs)}`
         const dtM = html.match(/<span[^>]+class=["'][^"']*\bdate\b[^"']*["'][^>]*>([^<]+)<\/span>/i)
         let dateStr = dtM ? dtM[1].split(',')[0].trim() : ''
         if (!dateStr) {
-          const pm = srcM[1].match(/\/(20\d{2})\/(\d{1,2})\/(\d{1,2})\//)
+          const pm = rawPath.match(/\/(20\d{2})\/(\d{1,2})\/(\d{1,2})\//)
           if (pm) dateStr = `${pm[1]}-${String(pm[2]).padStart(2, '0')}-${String(pm[3]).padStart(2, '0')}`
         }
-        map.set('yeni-asir-gazetesi-manseti', { thumb: proxied, full: proxied, date: formatTurkishDate(dateStr || todayTr) })
+        map.set('yeni-asir-gazetesi-manseti', {
+          thumb: thumbProxied,
+          full: fullProxied,
+          date: formatTurkishDate(dateStr || todayTr),
+        })
+        yeniAsirSet = true
+      }
+    }
+    if (!yeniAsirSet) {
+      const fbRes = await fetch('https://www.yeniasir.com.tr/bugunku-yeniasir', {
+        headers: { 'User-Agent': UA, Accept: 'text/html' },
+      }).catch(() => null)
+      if (fbRes?.ok) {
+        const fbHtml = await fbRes.text()
+        const imgM = fbHtml.match(/https?:\/\/i\.tmgrup\.com\.tr\/egazete\/ilk-sayfalar\/(20\d{2})\/(\d{2})\/(\d{2})\/[^"'\s<>]+YSR01\.jpg/i)
+        if (imgM) {
+          const proxied = `/api/proxy-image?url=${encodeURIComponent(imgM[0])}`
+          const iso = `${imgM[1]}-${imgM[2]}-${imgM[3]}`
+          map.set('yeni-asir-gazetesi-manseti', {
+            thumb: proxied,
+            full: proxied,
+            date: formatTurkishDate(iso),
+          })
+        }
       }
     }
   } catch (err) {
@@ -1643,8 +1672,8 @@ async function fetchTubitakDergiler() {
       dergiKodu: '4',
       slug: 'biltek',
       fallbackYil: '2026',
-      fallbackAy: '7',
-      fallbackSayiId: '1280',
+      fallbackAy: '8',
+      fallbackSayiId: '1283',
       fallbackCilt: '59',
     },
     {
@@ -1653,8 +1682,8 @@ async function fetchTubitakDergiler() {
       dergiKodu: '8',
       slug: 'cocuk',
       fallbackYil: '2026',
-      fallbackAy: '7',
-      fallbackSayiId: '1282',
+      fallbackAy: '8',
+      fallbackSayiId: '1285',
       fallbackCilt: '29',
     },
     {
@@ -1663,8 +1692,8 @@ async function fetchTubitakDergiler() {
       dergiKodu: '12',
       slug: 'minik',
       fallbackYil: '2026',
-      fallbackAy: '7',
-      fallbackSayiId: '1281',
+      fallbackAy: '8',
+      fallbackSayiId: '1284',
       fallbackCilt: '19',
     },
   ]
@@ -1694,9 +1723,10 @@ async function fetchTubitakDergiler() {
             ...html.matchAll(/dergiKodu=(\d+)&amp;sayiId=(\d+)&amp;yil=(\d+)&amp;ay=(\d+)/g),
           ].map((m) => ({ sayiId: m[2], yil: m[3], ay: m[4] }))
 
-          // TÜBİTAK son 4 sayıyı abonelere özel (/abonedergi/) tutar, önceki sayıları açık arşive (/edergi/) açar.
+          // TÜBİTAK son ~4 sayıyı abonelere özel (/abonedergi/) tutar; önceki sayıları açık arşive (/edergi/) açar.
+          // En yeni açık arşivi otomatik bulmak için sondan 4-6. sayıları sırayla kontrol ederiz.
           const candidates = matches.slice(Math.max(0, matches.length - 6), Math.max(0, matches.length - 3)).reverse()
-          for (const cand of candidates.slice(0, 1)) {
+          for (const cand of candidates) {
             const sRes = await fetch(
               `https://e-dergi.tubitak.gov.tr/sayi.htm?dergiKodu=${t.dergiKodu}&sayiId=${cand.sayiId}&yil=${cand.yil}&ay=${cand.ay}`,
               { headers: { 'User-Agent': UA } },
@@ -5434,14 +5464,13 @@ export async function fetchBuyuklimanPostasi() {
     const pdfM = dHtml.match(/https?:\/\/[^"'\s<>]+\.pdf/i)
     if (!pdfM) return null
 
-    const escHref = best.href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    const cardImgM = html.match(
-      new RegExp(`href=["'](?:https?:\\/\\/www\\.buyuklimanpostasi\\.com)?${escHref}["'][\\s\\S]{0,400}?src=["'](https?:\\/\\/buyuklimanpostasicom\\.teimg\\.com\\/[^"']+\\.(?:jpe?g|png|webp))["']`, 'i'),
-    )
     const detailImgM =
-      dHtml.match(/https?:\/\/buyuklimanpostasicom\.teimg\.com\/(?:resize\/\d+x\d+\/)?buyuklimanpostasi-com\/uploads\/[^"'\s<>]+\.(?:jpe?g|png|webp)/i) ||
+      dHtml.match(/https?:\/\/buyuklimanpostasicom\.teimg\.com\/(?:resize\/\d+x\d+\/)?buyuklimanpostasi-com\/uploads\/202[5-9]\/[^"'\s<>]+\.(?:jpe?g|png|webp)/i) ||
       dHtml.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)
-    let rawThumb = cardImgM?.[1] || detailImgM?.[1] || detailImgM?.[0] || ''
+    let rawThumb = detailImgM?.[1] || detailImgM?.[0] || ''
+    if (/\/images\/banner\/|buyukliman-500\.jpg|\/uploads\/2024\/03\/b\.jpg/i.test(rawThumb)) {
+      rawThumb = ''
+    }
     rawThumb = rawThumb.replace(/\/resize\/\d+x\d+\//i, '/')
 
     return {

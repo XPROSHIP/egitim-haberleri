@@ -42,10 +42,13 @@ function tone(
   osc.stop(ac.currentTime + start + duration + 0.02)
 }
 
+let lastSpecialSoundAt = 0
+
 /** Beğeni: kalp atışını andıran iki yükselen nota. */
 export function playLike() {
   const ac = audio()
   if (!ac) return
+  lastSpecialSoundAt = performance.now()
   tone(ac, 620, 0, 0.1, 0.06)
   tone(ac, 880, 0.07, 0.14, 0.05)
 }
@@ -54,6 +57,7 @@ export function playLike() {
 export function playSave() {
   const ac = audio()
   if (!ac) return
+  lastSpecialSoundAt = performance.now()
   tone(ac, 480, 0, 0.11, 0.05, 'triangle')
 }
 
@@ -61,5 +65,25 @@ export function playSave() {
 export function playTick() {
   const ac = audio()
   if (!ac) return
+  lastSpecialSoundAt = performance.now()
   tone(ac, 940, 0, 0.055, 0.035)
+}
+
+/** Genel düğme tıklaması: zarif, çok hafif mikro dokunma sesi. */
+export function playClick() {
+  const now = performance.now()
+  if (now - lastSpecialSoundAt < 75) return
+  const ac = audio()
+  if (!ac) return
+  const osc = ac.createOscillator()
+  const amp = ac.createGain()
+  osc.type = 'triangle'
+  osc.frequency.setValueAtTime(760, ac.currentTime)
+  osc.frequency.exponentialRampToValueAtTime(340, ac.currentTime + 0.024)
+  amp.gain.setValueAtTime(0.0001, ac.currentTime)
+  amp.gain.exponentialRampToValueAtTime(0.024, ac.currentTime + 0.004)
+  amp.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.028)
+  osc.connect(amp).connect(ac.destination)
+  osc.start(ac.currentTime)
+  osc.stop(ac.currentTime + 0.035)
 }

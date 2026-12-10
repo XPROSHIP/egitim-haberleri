@@ -8,6 +8,10 @@ import { AssistantOrb, LoginModal } from './components/Overlays'
 import { AssistantPanel } from './components/AssistantPanel'
 import { StoryHost } from './components/StoryHost'
 import { Footer, ScrollToTop } from './components/Footer'
+import { MiniPlayer } from './components/MiniPlayer'
+import { playClick } from './lib/sound'
+import { CommandSearchModal } from './components/CommandSearchModal'
+import { AudioQueueProvider } from './lib/audioQueue'
 import { HomePage } from './pages/HomePage'
 import { FeedPage } from './pages/FeedPage'
 import { ArticlePage } from './pages/ArticlePage'
@@ -23,6 +27,7 @@ import { SettingsPage } from './pages/SettingsPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { PodcastPage } from './pages/PodcastPage'
 import { GazetePage } from './pages/GazetePage'
+import { MansetlerPage } from './pages/MansetlerPage'
 import { KosePage } from './pages/KosePage'
 import { AdminPage } from './pages/AdminPage'
 import { LegalPage, LoginPage, NotFoundPage } from './pages/LegalPages'
@@ -125,6 +130,7 @@ function Shell() {
   const [drawer, setDrawer] = useState(false)
   const [login, setLogin] = useState(false)
   const [assistant, setAssistant] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
 
   useEffect(() => {
     const offLogin = bus.on(EVENTS.openLogin, () => setLogin(true))
@@ -135,12 +141,45 @@ function Shell() {
     }
   }, [])
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setSearchOpen((v) => !v)
+        return
+      }
+      const tag = (document.activeElement?.tagName || '').toUpperCase()
+      if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
+        e.preventDefault()
+        setSearchOpen(true)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  useEffect(() => {
+    const onButtonClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null
+      if (!target) return
+      const btn = target.closest('button, [role="button"], a[data-click-sound="1"]') as HTMLElement | null
+      if (!btn) return
+      if (btn instanceof HTMLButtonElement && btn.disabled) return
+      if (btn.getAttribute('aria-disabled') === 'true') return
+      // Beğeni/kaydetme gibi özel sesli düğmelerin kendi onClick'i hemen önce çalışsın diye microtask'ta çal
+      queueMicrotask(() => playClick())
+    }
+    document.addEventListener('click', onButtonClick, { passive: true })
+    return () => document.removeEventListener('click', onButtonClick)
+  }, [])
+
   return (
     <div className="flex min-h-screen flex-col">
       <TopBar
         onOpenDrawer={() => setDrawer(true)}
         onOpenLogin={() => setLogin(true)}
         onOpenAssistant={() => setAssistant(true)}
+        onOpenSearch={() => setSearchOpen(true)}
       />
       <SideDrawer open={drawer} onClose={() => setDrawer(false)} onOpenLogin={() => setLogin(true)} />
       <ScrollManager />
@@ -161,6 +200,7 @@ function Shell() {
           <Route path="/begeniler" element={<SavedPage kind="likes" />} />
           <Route path="/profil" element={<ProfilePage />} />
           <Route path="/podcast" element={<PodcastPage />} />
+          <Route path="/mansetler" element={<MansetlerPage />} />
           <Route path="/gazete" element={<GazetePage />} />
           <Route path="/kose" element={<KosePage />} />
           <Route path="/kose/:slug" element={<KosePage />} />
@@ -181,6 +221,8 @@ function Shell() {
       <ScrollToTop />
       <AssistantOrb onClick={() => setAssistant(true)} />
       <StoryHost />
+      <MiniPlayer />
+      <CommandSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
       {assistant && <AssistantPanel open onClose={() => setAssistant(false)} />}
       <LoginModal open={login} onClose={() => setLogin(false)} />
       <MobileTabBar />
@@ -192,9 +234,11 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <StoreProvider>
-        <BrowserRouter>
-          <Shell />
-        </BrowserRouter>
+        <AudioQueueProvider>
+          <BrowserRouter>
+            <Shell />
+          </BrowserRouter>
+        </AudioQueueProvider>
       </StoreProvider>
     </QueryClientProvider>
   )

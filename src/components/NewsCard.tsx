@@ -178,7 +178,7 @@ export function NewsCard({
     return (
       <Link
         to={`/haber/${item.slug}`}
-        className="group relative block overflow-hidden rounded-2xl border border-line bg-surface-2 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:border-line/80"
+        className="gold-beam-card group relative block overflow-hidden rounded-2xl border border-line bg-surface-2 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl"
       >
         <div className={clsx('relative w-full overflow-hidden', isHero ? 'aspect-[4/3] sm:aspect-[2.05/1]' : 'aspect-[4/3]')}>
           <Cover
@@ -226,7 +226,7 @@ export function NewsCard({
     return (
       <Link
         to={`/haber/${item.slug}`}
-        className="group flex flex-col overflow-hidden rounded-xl border border-line bg-surface transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:border-faint/40"
+        className="gold-beam-card group flex flex-col overflow-hidden rounded-xl border border-line bg-surface transition-all duration-200 hover:-translate-y-1 hover:shadow-lg"
       >
         <div className="relative aspect-[16/10] overflow-hidden">
           <Cover
@@ -287,7 +287,7 @@ export function NewsCard({
   return (
     <Link
       to={`/haber/${item.slug}`}
-      className="group flex gap-4 border-b border-line-soft py-4 last:border-b-0"
+      className="gold-beam-card group flex gap-4 rounded-2xl border border-transparent px-3 py-4 transition-all duration-200 hover:bg-surface"
     >
       <div className="min-w-0 flex-1">
         <CategoryBadge slug={item.category} size="sm" className="mb-2" />
@@ -307,7 +307,7 @@ export function NewsCard({
           id={item.id}
           category={item.category}
           image={item.source.image}
-          className="size-full"
+          className="size-full transition-transform duration-500 ease-out group-hover:scale-[1.04]"
         />
       </div>
     </Link>

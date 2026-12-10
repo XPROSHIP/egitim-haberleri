@@ -60,29 +60,12 @@ const BODY_SELECTORS = [
   'main',
 ]
 
-/** Haber dışı, tek başına duran satırlar. */
-const BOILERPLATE_TEXT = [
+/** Kesin olarak haber dışı olan (her uzunlukta elenebilecek) kalıplar. */
+const STRICT_NON_NEWS_TEXT = [
   /erişilebilirlik\s+özellikleri/i,
   /gizlilik,\s*kullanım\s+ve\s+telif/i,
   /©\s*türkiye\s+cumhuriyeti/i,
   /t\.c\.\s*millet\s+eğitim\s+bakanlığı/i,
-  /takip\s+edin/i,
-  /yazı\s+(?:tipi|fontu)/i,
-  /sayfa\s+(?:genişliği|düzeni)/i,
-  /görünüm\s+(?:modu|ayarları)/i,
-  /çerez\s+(?:politikası|tercihleri)/i,
-  /(?:whatsapp(?:'ta| kanal| grub)|telegram kanal|sosyal medya hesaplarımız|bizi takip edin|yazıyı paylaş|haberi paylaş|haberi yazdır|linki kopyala)/i,
-  /bize\s+ulaşın|iletişim\s+bilgileri/i,
-  /güncel\s+(?:haberler|gelişmeler)/i,
-  /ilgili\s+(?:haberler|news)/i,
-  /en\s+çok\s+(?:okunanlar|izlenenler)/i,
-  /öne\s+çıkan\s+haberler/i,
-  /diğer\s+haberler/i,
-  /^an\s+asayfa\s*\/?$/i,
-  /^e-?posta\s*\/?$/i,
-  /^s\.?s\.?s\.?$/i,
-  /^haberler$/i,
-  /^güncel$/i,
   /hak\s+odaklı,\s*çok\s+sesli,\s*bağımsız\s+gazeteciliği\s+güçlendirmek/i,
   /bağımsız\s+gazeteciliği\s+güçlendirelim/i,
   /^(?:##?\s*)?gazete\s+pencere\s*[-–—:]?\s*$/i,
@@ -105,6 +88,29 @@ const BOILERPLATE_TEXT = [
   /^şarküterinin\s+devleri\s+tek\s+çatı\s+altında$/i,
 ]
 
+/** Yalnızca kısa tek başına arayüz/menü satırlarında elenecek kalıplar (<= 85 karakter). */
+const SHORT_UI_BOILERPLATE_TEXT = [
+  /takip\s+edin/i,
+  /yazı\s+(?:tipi|fontu)/i,
+  /sayfa\s+(?:genişliği|düzeni)/i,
+  /görünüm\s+(?:modu|ayarları)/i,
+  /çerez\s+(?:politikası|tercihleri)/i,
+  /(?:whatsapp(?:'ta| kanal| grub)|telegram kanal|sosyal medya hesaplarımız|bizi takip edin|yazıyı paylaş|haberi paylaş|haberi yazdır|linki kopyala)/i,
+  /bize\s+ulaşın|iletişim\s+bilgileri/i,
+  /güncel\s+(?:haberler|gelişmeler)/i,
+  /ilgili\s+(?:haberler|news)/i,
+  /en\s+çok\s+(?:okunanlar|izlenenler)/i,
+  /öne\s+çıkan\s+haberler/i,
+  /diğer\s+haberler/i,
+  /^an\s+asayfa\s*\/?$/i,
+  /^e-?posta\s*\/?$/i,
+  /^s\.?s\.?s\.?$/i,
+  /^haberler$/i,
+  /^güncel$/i,
+]
+
+const BOILERPLATE_TEXT = STRICT_NON_NEWS_TEXT
+
 /** Tek başına tarih/saat satırı. */
 const BOILERPLATE_DATE =
   /^(?:\d{1,2}\s+\w+\s+\d{4}(?:\s+\d{1,2}[:.]\d{2})?|\d{1,2}[./]\d{1,2}[./]\d{2,4}(?:\s+\d{1,2}[:.]\d{2})?|\d{1,2}[.:]\d{2})$/
@@ -117,17 +123,28 @@ const LIST_MARKER =
 const CUT_MARKER =
   /^(?:adres\s*:|tel\s*:|telefon\s*:|faks\s*:|e-?posta\s*:|millî?\s*eğitim\s+bakanlığı['’]?nı\s+takip\s+edin|erişilebilirlik\s+özellikleri|gizlilik\s*,?\s*kullanım|©\s*türkiye\s+cumhuriyeti|haber\s*[:：]\s*$|takip\s+edin\b)/i
 
-/**
- * Bir paragrafın haber dışı (alt bilgi, künye, menü, tarih) olduğunu söyler.
- * Hem çıkarıcı hem de metin temizleyici kullanır.
- */
-export function isJunkParagraph(text = '') {
+function isStrictNonNews(text = '') {
   const t = String(text)
   const low = t.toLocaleLowerCase('tr')
+  return STRICT_NON_NEWS_TEXT.some((re) => re.test(t) || re.test(low))
+}
+
+/**
+ * Bir paragrafın haber dışı (alt bilgi, künye, menü, tarih) olduğunu söyler.
+ * Uzun haber paragraflarını asla yanlışlıkla elemez.
+ */
+export function isJunkParagraph(text = '') {
+  const t = String(text).trim()
+  if (!t) return true
+  const low = t.toLocaleLowerCase('tr')
+  if (isStrictNonNews(t)) return true
   if (BOILERPLATE_DATE.test(t) || BOILERPLATE_DATE.test(low)) return true
-  if (LIST_MARKER.test(t) || LIST_MARKER.test(low)) return true
-  if (CUT_MARKER.test(t) || CUT_MARKER.test(low)) return true
-  return BOILERPLATE_TEXT.some((re) => re.test(t) || re.test(low))
+  if (t.length <= 85) {
+    if (LIST_MARKER.test(t) || LIST_MARKER.test(low)) return true
+    if (CUT_MARKER.test(t) || CUT_MARKER.test(low)) return true
+    if (SHORT_UI_BOILERPLATE_TEXT.some((re) => re.test(t) || re.test(low))) return true
+  }
+  return false
 }
 
 /** Karşılaştırma için küçük harfe indirger, aksanları atar. */
@@ -343,12 +360,12 @@ function stripInlineDisclaimers(text = '') {
 }
 
 /**
- * Makale/köşe yazısı gövdesindeki gömülü HTML/SVG/fotoğraf galerisi ve telif artıklarını akıllıca ayıklar.
+ * Makale/köşe yazısı gövdesindeki kesin haber dışı ses uyarıları, gömülü SVG/HTML ve telif artıklarını ayıklar.
+ * Gerçek haber paragraflarını ve sınav/takvim maddelerini kesinlikle korur.
  */
 export function sanitizeBodyParagraphs(paragraphs = []) {
   if (!Array.isArray(paragraphs)) return []
   const out = []
-  let consecutiveGalleryCaptions = 0
 
   for (const raw of paragraphs) {
     const str = String(raw || '').trim()
@@ -363,18 +380,12 @@ export function sanitizeBodyParagraphs(paragraphs = []) {
       : stripInlineDisclaimers(clean(str))
     const stripped = baseClean.trim()
     if (!stripped || stripped === '##') continue
-    if (isJunkParagraph(stripped.replace(/^##\s*/, ''))) continue
+    if (isStrictNonNews(stripped.replace(/^##\s*/, ''))) continue
     if (JUNK_FRAGMENT_RE.test(stripped) || /Fotoğraf:\s*AFP\s*$/i.test(stripped)) continue
     if (CUT_LINE_RE.test(stripped)) {
       if (out.length >= 2) break
       continue
     }
-    if (GALLERY_DATE_CAPTION_RE.test(stripped)) {
-      consecutiveGalleryCaptions++
-      if (out.length >= 2 && consecutiveGalleryCaptions >= 1) break
-      continue
-    }
-    consecutiveGalleryCaptions = 0
     if (/^(?:id|src|data-src|class)=["']/i.test(stripped)) continue
     out.push(stripped)
   }

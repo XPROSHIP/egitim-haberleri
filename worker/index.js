@@ -1279,6 +1279,10 @@ export default {
           reqHeaders['Referer'] = 'https://www.akdenizgazetesi.com/'
         } else if (targetImgUrl.includes('starkibris.net')) {
           reqHeaders['Referer'] = 'https://www.starkibris.net/egazete/egazete.asp'
+        } else if (targetImgUrl.includes('egazete.yeniasir.com.tr')) {
+          reqHeaders['Referer'] = 'https://egazete.yeniasir.com.tr/'
+        } else if (targetImgUrl.includes('i.tmgrup.com.tr')) {
+          reqHeaders['Referer'] = 'https://www.yeniasir.com.tr/'
         } else if (targetImgUrl.includes('gazetekayseri.com.tr')) {
           reqHeaders['Referer'] = 'https://www.gazetekayseri.com.tr/'
         } else if (targetImgUrl.includes('urguphaber.com.tr')) {

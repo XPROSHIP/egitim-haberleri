@@ -282,8 +282,8 @@ export function SettingsPage() {
               value={store.readerFont}
               options={[
                 { key: 'sans', label: 'Modern' },
-                { key: 'serif', label: 'Klasik (Fraunces)' },
-                { key: 'handwriting', label: 'El Yazısı (Playpen)' },
+                { key: 'serif', label: 'Klasik' },
+                { key: 'handwriting', label: 'El Yazısı' },
               ]}
               onChange={store.setReaderFont}
             />

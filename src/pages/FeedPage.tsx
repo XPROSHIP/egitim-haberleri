@@ -44,7 +44,7 @@ function FeedCard({ item }: { item: NewsItem }) {
   return (
     <Link
       to={`/haber/${item.slug}`}
-      className="group block bg-surface p-4 transition-all duration-200 hover:bg-surface-2 hover:shadow-md"
+      className="gold-beam-card group block overflow-hidden rounded-2xl border border-line bg-surface p-4 transition-all duration-200 hover:-translate-y-0.5 hover:bg-surface-2 hover:shadow-md"
     >
       <div className="relative aspect-[16/9] overflow-hidden rounded-xl bg-surface-2">
         <Cover
@@ -292,7 +292,7 @@ export function FeedPage() {
             </div>
           ) : (
             <>
-              <div className="grid gap-px bg-line sm:grid-cols-2">
+              <div className="grid gap-3 p-3 sm:grid-cols-2">
                 {visibleFeed.map((item) => (
                   <FeedCard key={item.id} item={item} />
                 ))}
