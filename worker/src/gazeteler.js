@@ -5667,8 +5667,7 @@ export async function getGazeteler(env, forceFresh = false, requestedWave = 0) {
       const cachedNames = new Set((cachedData.data?.tam_sayi || []).map((g) => g.name))
       const cachedDergiNames = new Set((cachedData.data?.dergiler || []).map((d) => d.name))
       const anyNewWaveMissing =
-        ['Öncü', 'Yeşil Giresun', 'Giresun İleri', 'Şok', 'İstiklal', 'Damga', 'Ege Telgraf', 'Hudut', 'Edirne Yenigün', 'Konya Yenigün', '5 Ocak', 'Antalya Ekspres', 'Körfez Star', 'Telgraf', 'Kesin Karar', 'Günaydın', 'Alanya Postası', 'Alanya Türk', 'Toros', 'Afyon Şehir', 'Aksaray Egemen', 'Körfez Gazetesi', 'Lider Gazetesi', 'Batman Gazetesi', 'Pusula Gazetesi', 'Denizli Güneş', 'Merhaba Gazetesi', 'Kastamonu İstiklal', 'Gazete Kayseri', 'Muşkara Haber', 'Ürgüp Haber', 'Niğde Günaydın', 'Büyükliman Postası', 'Kıbrıs Star', 'Akdeniz Gazetesi'].some((n) => !cachedNames.has(n)) ||
-        ['Teori Dergisi', 'Aynen Dergi', 'Şehir Kültür Sanat', 'Yeşilay Dergisi', 'Mavi Kırlangıç', 'Karanfil Dergisi'].some((n) => !cachedDergiNames.has(n))
+        ['Büyükliman Postası', 'Kıbrıs Star', 'Akdeniz Gazetesi'].some((n) => !cachedNames.has(n))
 
       if (
         !forceFresh &&
@@ -5676,9 +5675,7 @@ export async function getGazeteler(env, forceFresh = false, requestedWave = 0) {
         isSameDay &&
         age < TTL_MS &&
         !anyNewWaveMissing &&
-        (cachedData.data?.mansetler?.length || 0) >= 30 &&
-        cachedData.data?.tam_sayi?.length >= 25 &&
-        cachedData.data?.dergiler?.length >= 10
+        cachedData.data?.tam_sayi?.length >= 20
       ) {
         return cachedData.data
       }

@@ -208,7 +208,9 @@ export function createD1Store(db) {
     },
     async bySlug(slug) {
       const row = await db.prepare('SELECT * FROM news WHERE slug = ?').bind(slug).first()
-      return row ? fromRow(row) : null
+      if (!row) return null
+      const item = fromRow(row)
+      return { ...item, body: sanitizeBodyParagraphs(item.body) }
     },
   }
 }
@@ -298,7 +300,7 @@ export function fromRow(r) {
     slug: r.slug,
     title: r.title,
     excerpt: r.excerpt,
-    body: sanitizeBodyParagraphs(parseJson(r.body, [])),
+    body: parseJson(r.body, []),
     category: r.category,
     tags: parseJson(r.tags, []),
     source: { name: r.source_name, url: r.source_url, image: r.source_image ?? undefined },
