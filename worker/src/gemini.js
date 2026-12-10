@@ -111,6 +111,7 @@ GÖREVİN — PARAPHRASE & EDİTÖRYEL YENİDEN YAZIM:
 - Etiketler: 2-4 adet, Türkçe, büyük harf, en fazla 3 kelime.
 - Kategori: Verilen listeden birini seç.
 - featured: Yalnızca gerçekten önemli ve geniş etkili bir gelişme için true olsun.
+- KESİNLİKLE yalnızca haber metnini yaz; haberin başına/sonuna "bu sesli içerik otomatik...", geri bildirim, bülten, kaynak site uyarısı veya giriş/kapanış notu ekleme.
 JSON dizisi döndür; id alanı girdi numarasıyla aynı olmalı.`
 
 const CLEAN_SCHEMA = {
@@ -137,7 +138,9 @@ Metinde kısa, kalın (başlık gibi) satırlar vardır. Bunlar haberin alt baş
 
 KURAL 2 — ALAKSIZ PARAGRAFLAR:
 Reklam, "ilgili haberler", "en çok okunanlar", menü, arama kutusu, künye, yazar bilgisi,
-paylaşım butonları, "abone ol", adres/telefon/e-posta bilgileri, erişilebilirlik araçları,
+paylaşım butonları, "abone ol", "bu sesli içerik / ses kaydı otomatik olarak oluşturulmuştur",
+"sorununuz varsa bize bildirin", "Google'da tercih edilen kaynak olarak ekleyin", "## Haberin Devamı",
+bülten/podcast/Creative Commons/Ombudsman notları, adres/telefon/e-posta bilgileri, erişilebilirlik araçları,
 yazı tipi / sayfa genişliği seçenekleri, tarih-saat satırları hep alaksızdır: text boş olsun.
 
 KURAL 3 — HABER METNİ VE AYRINTILAR EKSİKSİZ KORUNUR (PARAPHRASE + TAM AKTARIM):

@@ -22,7 +22,7 @@ const REQ_HEADERS = {
 const BAD_IMG = /meta-photo|logo|placeholder|default[-_.]?img|avatar|1x1|blank\.|banner|sponsor|mansetresim|varsayilan|gorsel-yeri|header[-_.]?image/i
 
 const JUNK_CONTAINER =
-  /\b(share|social|related|ilgili|recommend|newsletter|abone-ol|subscribe|comment|yorum|breadcrumb|post-info-bar|post-topics|post-source|follow-strip|author-bio|adpro|advert|evr-sub-cta|drawer-content|gpsource-cta)\b/i
+  /\b(share|social|related|ilgili|recommend|newsletter|abone-ol|subscribe|comment|yorum|breadcrumb|post-info-bar|post-topics|post-source|follow-strip|author-bio|adpro|advert|evr-sub-cta|drawer-content|gpsource-cta|gallery|photo-gallery|field-name-field-related|related-nodes|slider|carousel|most-read|sidebar|widget|trending|recommended|audio-player|article-audio|listen-widget|tts|narration|disclaimer|feedback|newsletter-box|signup|bist|ombudsman)\b/i
 
 /** Gövdenin bulunduğu kutular (öncelik sırasına göre). */
 const BODY_SELECTORS = [
@@ -86,6 +86,23 @@ const BOILERPLATE_TEXT = [
   /hak\s+odaklı,\s*çok\s+sesli,\s*bağımsız\s+gazeteciliği\s+güçlendirmek/i,
   /bağımsız\s+gazeteciliği\s+güçlendirelim/i,
   /^(?:##?\s*)?gazete\s+pencere\s*[-–—:]?\s*$/i,
+  /^bu\s+(?:ses(?:li\s+(?:içerik|anlatım|okuma)|\s+kayd[ıi]|\s+dosyas[ıi]|\s+kay[ıi]t\s+cihaz[ıi])?|seslendirme)\s+otomatik\s+olarak\s+oluşturul/i,
+  /otomatik\s+olarak\s+oluşturulmuştur\b[\s\S]{0,120}\bbize\s+bildirin/i,
+  /(?:this\s+audio|audio\s+version|voice\s+narration)\s+(?:is|was)\s+auto(?:matically)?[-\s]*generated/i,
+  /(?:lütfen\s+)?(?:herhangi\s+bir\s+)?(?:sorun(?:la\s+karşılaşırsanız|\s+yaşarsanız|\s+varsa|\s+fark\s+ederseniz)?|sorunuz|hata|geri\s+bildiriminiz|iletmek\s+istediğiniz\s+bir\s+konu)[^.]{0,60}bize\s+bildirin/i,
+  /please\s+let\s+us\s+know\s+if\s+you\s+have\s+(?:any\s+)?(?:feedback|questions|issues)/i,
+  /^google['’]?da\s+tercih\s+edilen\s+kaynak\s+olarak\s+ekleyin/i,
+  /^(?:##\s*)?haberin\s+devamı\s*$/i,
+  /^e-?posta\s+adresinle\s+şifresiz\s+giriş\s+yapabilirsin/i,
+  /türkiye['’]?den\s+ve\s+dünya['’]?dan\s+son\s+dakika\s+haberler/i,
+  /b[iİ]st\s+hisse\s+verileri\s+\d+\s+dakika\s+gecikmelidir/i,
+  /^ombudsman['’]?a\s+ulaş\b/i,
+  /^bültenler\s+edsurge\b/i,
+  /^edsurge\s+operasyonları,\s*etik\s+ilkeleri/i,
+  /^npr,\s*haber\s+veya\s+röportajlar\s+için\s+para\s+teklif\s+etmez/i,
+  /tüm\s+münhasır\s+olmayan\s+hikayeler/i,
+  /^kitap\s+dünyasına\s+açılan\s+kapınızı\s+aralayın/i,
+  /^şarküterinin\s+devleri\s+tek\s+çatı\s+altında$/i,
 ]
 
 /** Tek başına tarih/saat satırı. */
@@ -106,10 +123,11 @@ const CUT_MARKER =
  */
 export function isJunkParagraph(text = '') {
   const t = String(text)
-  if (BOILERPLATE_DATE.test(t)) return true
-  if (LIST_MARKER.test(t)) return true
-  if (CUT_MARKER.test(t)) return true
-  return BOILERPLATE_TEXT.some((re) => re.test(t))
+  const low = t.toLocaleLowerCase('tr')
+  if (BOILERPLATE_DATE.test(t) || BOILERPLATE_DATE.test(low)) return true
+  if (LIST_MARKER.test(t) || LIST_MARKER.test(low)) return true
+  if (CUT_MARKER.test(t) || CUT_MARKER.test(low)) return true
+  return BOILERPLATE_TEXT.some((re) => re.test(t) || re.test(low))
 }
 
 /** Karşılaştırma için küçük harfe indirger, aksanları atar. */
@@ -304,8 +322,67 @@ export function splitLongParagraphs(list = [], maxLen = 900, targetLen = 480) {
   return out
 }
 
+const CUT_LINE_RE =
+  /^(?:Shape Created with Sketch|Fotoğraflarla dünyadan haberler|copyright\s+Independent|(?:Pazartesi|Salı|Çarşamba|Perşembe|Cuma|Cumartesi|Pazar),\s+(?:Ocak|Şubat|Mart|Nisan|Mayıs|Haziran|Temmuz|Ağustos|Eylül|Ekim|Kasım|Aralık)\s+\d{1,2},\s+\d{4})/i
+const GALLERY_DATE_CAPTION_RE =
+  /^\d{1,2}\s+(?:Ocak|Şubat|Mart|Nisan|Mayıs|Haziran|Temmuz|Ağustos|Eylül|Ekim|Kasım|Aralık)\s+\d{4}\s*[-–—]\s+/i
+const JUNK_FRAGMENT_RE =
+  /Related Nodes field|stroke-width=|fill-rule=|data:image\/|<img\b|<svg\b|<path\b|class=["']lazy|data-src=["']https?:|viewBox=|xmlns=|^https?:\/\/\S+$/i
+
+const INLINE_DISCLAIMER_RE = [
+  /Bu\s+(?:ses(?:li\s+(?:içerik|anlatım|okuma)|\s+kayd[ıi]|\s+dosyas[ıi]|\s+kay[ıi]t\s+cihaz[ıi])?|seslendirme)\s+otomatik\s+olarak\s+oluşturulmuştur\.?\s*/gi,
+  /(?:Lütfen\s+)?(?:(?:herhangi\s+bir|bir)\s+)?(?:sorun(?:la\s+karşılaşırsanız|\s+yaşarsanız|\s+varsa|\s+fark\s+ederseniz)?|sorunuz|hata(?:\s+durumunda|\s+fark\s+ederseniz)?|geri\s+bildiriminiz|bize\s+iletmek\s+istediğiniz\s+bir\s+konu)(?:\s+(?:varsa|olursa|halinde))?\s*(?:lütfen\s+)?bize\s+bildirin\.?\s*/gi,
+  /(?:This\s+audio|Audio\s+version|Voice\s+narration)\s+(?:is|was)\s+auto(?:matically)?[-\s]*generated\.?\s*/gi,
+  /Please\s+let\s+us\s+know\s+if\s+you\s+have\s+(?:any\s+)?(?:feedback|questions|issues)\.?\s*/gi,
+]
+
+function stripInlineDisclaimers(text = '') {
+  let out = String(text || '')
+  for (const re of INLINE_DISCLAIMER_RE) out = out.replace(re, '')
+  return out.replace(/\s+/g, ' ').trim()
+}
+
+/**
+ * Makale/köşe yazısı gövdesindeki gömülü HTML/SVG/fotoğraf galerisi ve telif artıklarını akıllıca ayıklar.
+ */
+export function sanitizeBodyParagraphs(paragraphs = []) {
+  if (!Array.isArray(paragraphs)) return []
+  const out = []
+  let consecutiveGalleryCaptions = 0
+
+  for (const raw of paragraphs) {
+    const str = String(raw || '').trim()
+    if (!str) continue
+    if (JUNK_FRAGMENT_RE.test(str)) continue
+    if (CUT_LINE_RE.test(str)) {
+      if (out.length >= 2) break
+      continue
+    }
+    const baseClean = str.startsWith('## ')
+      ? `## ${stripInlineDisclaimers(clean(str.slice(3)))}`
+      : stripInlineDisclaimers(clean(str))
+    const stripped = baseClean.trim()
+    if (!stripped || stripped === '##') continue
+    if (isJunkParagraph(stripped.replace(/^##\s*/, ''))) continue
+    if (JUNK_FRAGMENT_RE.test(stripped) || /Fotoğraf:\s*AFP\s*$/i.test(stripped)) continue
+    if (CUT_LINE_RE.test(stripped)) {
+      if (out.length >= 2) break
+      continue
+    }
+    if (GALLERY_DATE_CAPTION_RE.test(stripped)) {
+      consecutiveGalleryCaptions++
+      if (out.length >= 2 && consecutiveGalleryCaptions >= 1) break
+      continue
+    }
+    consecutiveGalleryCaptions = 0
+    if (/^(?:id|src|data-src|class)=["']/i.test(stripped)) continue
+    out.push(stripped)
+  }
+  return out
+}
+
 function filterCleanParagraphs(rawList = []) {
-  return splitLongParagraphs(rawList)
+  return sanitizeBodyParagraphs(splitLongParagraphs(rawList))
     .filter((p) => {
       if (isJunkParagraph(p.replace(/^##\s*/, ''))) return false
       if (p.startsWith('## ')) return p.length >= 8 && p.length <= 150

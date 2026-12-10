@@ -116,8 +116,21 @@ KEEP_PUNCTUATION = ".,;:!?\"'()"
 
 
 def _strip_markup(text: str) -> str:
-    """Markdown başlıkları (## ), bağlantıları, HTML etiketlerini ve ham URL'leri temizler."""
+    """Markdown başlıkları (## ), bağlantıları, HTML etiketlerini, ham URL'leri ve ses bildirimlerini temizler."""
     text = html.unescape(text)
+    # Otomatik oluşturulmuş sesli içerik / geri bildirim bildirimleri asla okunmaz
+    text = re.sub(
+        r"Bu\s+(?:ses(?:li\s+(?:içerik|anlatım|okuma)|\s+kayd[ıi]|\s+dosyas[ıi]|\s+kay[ıi]t\s+cihaz[ıi])?|seslendirme)\s+otomatik\s+olarak\s+oluşturulmuştur\.?\s*",
+        " ",
+        text,
+        flags=re.I,
+    )
+    text = re.sub(
+        r"(?:Lütfen\s+)?(?:(?:herhangi\s+bir|bir)\s+)?(?:sorun(?:la\s+karşılaşırsanız|\s+yaşarsanız|\s+varsa|\s+fark\s+ederseniz)?|sorunuz|hata(?:\s+durumunda|\s+fark\s+ederseniz)?|geri\s+bildiriminiz|bize\s+iletmek\s+istediğiniz\s+bir\s+konu)(?:\s+(?:varsa|olursa|halinde))?\s*(?:lütfen\s+)?bize\s+bildirin\.?\s*",
+        " ",
+        text,
+        flags=re.I,
+    )
     # HTML etiketleri
     text = re.sub(r"<[^>]+>", " ", text)
     # Markdown bağlantıları: [metin](url) -> metin

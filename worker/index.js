@@ -17,6 +17,7 @@
  * kredi kartı istiyor, D1 ise istemiyor ve çıkış trafiği ücreti almıyor.
  */
 import { createD1Store, createMemoryStore, fromRow } from './src/store.js'
+import { handleGazeteArsiv } from './src/arsiv.js'
 import {
   answer,
   bumpQuota,
@@ -28,6 +29,8 @@ import {
 import {
   getGazeteler,
   getGztMansetler,
+  getMansetlerIndex,
+  getMansetlerCity,
   fetchYanki,
   fetchAnkaraUlus,
   fetchIstanbulGazetesi,
@@ -36,6 +39,7 @@ import {
 } from './src/gazeteler.js'
 import { createColumnsStore } from './src/columns.js'
 import { handleAdminRequest } from './src/admin.js'
+import { synthesizeEdgeTts } from './src/edge-tts.js'
 
 
 /**
@@ -303,11 +307,13 @@ export default {
   async scheduled(controller, env) {
     controller.noRetry()
 
-    // Ses/görsel temizliği artık sabit gün sayısına göre değil, kota bazlı:
-    // /api/storage/prune her turda bütçeyi ölçer ve yalnızca taşarsa en
-    // eskileri siler. Burada ayrıca bir yaş kuralı uygulanmaz.
-
-    await dispatchCollect(env)
+    // 3 saatte bir haber/köşe toplama; diğer cron tetiklemelerinde (sabah 5 dk, diğer saatler 20 dk)
+    // e-Gazete dalgalarını otomatik arka planda tazele (tüm 42 gazete her ~20 dakikada güncellenir).
+    if (controller.cron === '0 */3 * * *') {
+      await dispatchCollect(env)
+    } else {
+      await getGazeteler(env, true)
+    }
   },
 
   async fetch(request, env, ctx) {
@@ -327,7 +333,7 @@ export default {
     // new Response() onu boş gövdeye çeviriyor. Dönüş biçimi sürüme göre
     // değişebildiği için hepsini karşılayacak şekilde dönüştürüyoruz.
     // Haber sesi (EMA Lightning ile üretilmiş MP3 - 7 veritabanı shard'ında aranır)
-    if (url.pathname.startsWith('/api/audio/') && request.method === 'GET') {
+    if (url.pathname.startsWith('/api/audio/') && (request.method === 'GET' || request.method === 'HEAD')) {
       const id = decodeURIComponent(url.pathname.slice('/api/audio/'.length))
       const found = await findAudio(env, id)
       const row = found?.row
@@ -338,6 +344,19 @@ export default {
       const range = request.headers.get('range')
       const contentType = row?.type ?? 'audio/mpeg'
       const cors = corsFor(request)
+
+      if (request.method === 'HEAD') {
+        return new Response(null, {
+          status: 200,
+          headers: {
+            'content-type': contentType,
+            'content-length': String(total),
+            'accept-ranges': 'bytes',
+            'cache-control': 'public, max-age=31536000, immutable',
+            ...cors,
+          },
+        })
+      }
 
       if (range && range.startsWith('bytes=')) {
         const parts = range.slice(6).split('-')
@@ -1071,14 +1090,25 @@ export default {
         const imgMatch = html.match(/src=["'](gazeteler\/[^"']+\.jpe?g)["']/i)
         if (!imgMatch) throw new Error('Sayfa görseli bulunamadı')
         const fullImg = `https://www.guneygazetesi.com/${imgMatch[1]}`
-        const imgRes = await fetch(fullImg, {
-          headers: {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
-            Referer: 'https://www.guneygazetesi.com/',
-          },
-        })
-        if (!imgRes.ok) throw new Error(`Image HTTP ${imgRes.status}`)
-        const buffer = await imgRes.arrayBuffer()
+        let buffer = null
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const imgRes = await fetch(fullImg, {
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+              Referer: 'https://www.guneygazetesi.com/',
+            },
+          })
+          if (!imgRes.ok) {
+            if (attempt === 0) continue
+            throw new Error(`Image HTTP ${imgRes.status}`)
+          }
+          const ab = await imgRes.arrayBuffer()
+          if (ab.byteLength >= 2000) {
+            buffer = ab
+            break
+          }
+        }
+        if (!buffer) throw new Error('Eksik sayfa görseli')
         return new Response(buffer, {
           status: 200,
           headers: {
@@ -1118,13 +1148,42 @@ export default {
       return reply(results, 200)
     }
 
+    /* ── Manşetler (Ulusal + 81 İl Yerel Gazeteleri) ─────────────────────── */
+    if (url.pathname === '/api/mansetler' && request.method === 'GET') {
+      const city = (url.searchParams.get('city') || '').trim()
+      const fresh = url.searchParams.has('fresh')
+      try {
+        const data = city
+          ? await getMansetlerCity(env, city, fresh)
+          : await getMansetlerIndex(env, fresh)
+        return reply(data, 200, {
+          'cache-control': fresh ? 'no-cache, no-store' : 'public, max-age=120, stale-while-revalidate=300',
+        })
+      } catch (err) {
+        return reply({ error: String(err?.message ?? err) }, 502)
+      }
+    }
+
     /* ── Günlük e-Gazeteler & Manşetler ─────────────────────────────────── */
     if (url.pathname === '/api/gazeteler' && request.method === 'GET') {
       const fresh = url.searchParams.has('fresh')
-      const data = await getGazeteler(env, fresh)
+      const wave = Number(url.searchParams.get('wave') || 0)
+      const data = await getGazeteler(env, fresh, wave)
       return reply(data, 200, {
         'cache-control': fresh ? 'no-cache, no-store' : 'public, max-age=60, stale-while-revalidate=180',
       })
+    }
+
+    /* ── e-Gazete Arşivi (Son 7+ gün ve tarih seçici) ────────────────────── */
+    if (url.pathname === '/api/gazete-arsiv' && request.method === 'GET') {
+      try {
+        const data = await handleGazeteArsiv(request, env)
+        return reply(data, 200, {
+          'cache-control': 'public, max-age=120, stale-while-revalidate=300',
+        })
+      } catch (err) {
+        return reply({ ok: false, error: String(err?.message ?? err) }, 502)
+      }
     }
 
     /* ── GZT Gazete Manşetleri (PDF Birleştirme Listesi) ─────────────────── */
@@ -1133,6 +1192,21 @@ export default {
       return reply(data, 200, {
         'cache-control': 'public, max-age=900, stale-while-revalidate=1800',
       })
+    }
+
+    /* ── Anlık Canlı Ses Sentezi (Edge Neural TTS, sıfır depolama) ──────── */
+    if (url.pathname === '/api/tts' && request.method === 'POST') {
+      try {
+        const body = await request.json().catch(() => ({}))
+        const text = String(body?.text || '').trim()
+        const voice = String(body?.voice || 'ahmet').toLowerCase()
+        if (!text) return reply({ error: 'empty_text' }, 400)
+        if (text.length > 1800) return reply({ error: 'text_too_long' }, 400)
+        const result = await synthesizeEdgeTts({ text, voiceKey: voice })
+        return reply({ ok: true, ...result }, 200, { 'cache-control': 'no-store' })
+      } catch (err) {
+        return reply({ ok: false, error: String(err?.message || err) }, 502, { 'cache-control': 'no-store' })
+      }
     }
 
     /* ── Görsel Proxy (PDF birleştirme için CORS engelsiz) ───────────────── */
@@ -1150,17 +1224,79 @@ export default {
         return reply({ error: 'Geçersiz görsel URL' }, 400)
       }
       try {
-        const reqHeaders = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' }
+        const edgeCache = typeof caches !== 'undefined' ? caches.default : null
+        const cacheReq = new Request(url.toString(), { method: 'GET' })
+        if (edgeCache) {
+          const cachedResp = await edgeCache.match(cacheReq)
+          if (cachedResp) return cachedResp
+        }
+        const reqHeaders = {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+          'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+          'Accept-Language': 'tr-TR,tr;q=0.9,en-US;q=0.8',
+        }
         if (targetImgUrl.includes('yenicaggazetesi.com')) {
           reqHeaders['Referer'] = 'https://www.yenicaggazetesi.com/'
         } else if (targetImgUrl.includes('hurimg.com')) {
           reqHeaders['Referer'] = 'https://egazete.hurriyet.com.tr/'
         } else if (targetImgUrl.includes('analizgazetesi.com.tr')) {
           reqHeaders['Referer'] = 'https://www.analizgazetesi.com.tr/'
+        } else if (targetImgUrl.includes('/sites/1168/')) {
+          reqHeaders['Referer'] = 'https://telgraf.net/'
+        } else if (targetImgUrl.includes('/sites/1370/')) {
+          reqHeaders['Referer'] = 'https://giresunoncu.com/'
+        } else if (targetImgUrl.includes('/sites/622/')) {
+          reqHeaders['Referer'] = 'https://www.yesilgiresun.com.tr/'
         } else if (targetImgUrl.includes('daktilo.com')) {
           reqHeaders['Referer'] = 'https://anayurtgazetesi.com/'
+        } else if (targetImgUrl.includes('giresunileri.com')) {
+          reqHeaders['Referer'] = 'https://www.giresunileri.com/'
+        } else if (targetImgUrl.includes('teoridergisi.com')) {
+          reqHeaders['Referer'] = 'https://teoridergisi.com/'
+        } else if (targetImgUrl.includes('batmangazetesi-com-tr.cdn.newsdata.com.tr')) {
+          reqHeaders['Referer'] = 'https://www.batmangazetesi.com.tr/'
         } else if (targetImgUrl.includes('newsdata.com.tr')) {
           reqHeaders['Referer'] = 'https://www.batmansonsoz.net/'
+        } else if (targetImgUrl.includes('afyonsehir.com')) {
+          reqHeaders['Referer'] = 'https://afyonsehir.com/'
+        } else if (targetImgUrl.includes('aksarayegemen.com.tr')) {
+          reqHeaders['Referer'] = 'https://www.aksarayegemen.com.tr/'
+        } else if (targetImgUrl.includes('lidergazete.com')) {
+          reqHeaders['Referer'] = 'https://www.lidergazete.com/'
+        } else if (targetImgUrl.includes('antalyakorfezcom.teimg.com')) {
+          reqHeaders['Referer'] = 'https://www.antalyakorfez.com/'
+        } else if (targetImgUrl.includes('batmanpusulacom.teimg.com')) {
+          reqHeaders['Referer'] = 'https://www.batmanpusula.com/'
+        } else if (targetImgUrl.includes('denizligunescom.teimg.com') || targetImgUrl.includes('denizligunes.com')) {
+          reqHeaders['Referer'] = 'https://www.denizligunes.com/'
+        } else if (targetImgUrl.includes('kastamonuistiklalcom.teimg.com') || targetImgUrl.includes('kastamonuistiklal.com')) {
+          reqHeaders['Referer'] = 'https://www.kastamonuistiklal.com/'
+        } else if (targetImgUrl.includes('muskarahabercom.teimg.com') || targetImgUrl.includes('muskarahaber.com')) {
+          reqHeaders['Referer'] = 'https://www.muskarahaber.com/'
+        } else if (targetImgUrl.includes('buyuklimanpostasicom.teimg.com') || targetImgUrl.includes('buyuklimanpostasi.com')) {
+          reqHeaders['Referer'] = 'https://www.buyuklimanpostasi.com/'
+        } else if (targetImgUrl.includes('akdenizgazetesicom.teimg.com') || targetImgUrl.includes('akdenizgazetesi.com')) {
+          reqHeaders['Referer'] = 'https://www.akdenizgazetesi.com/'
+        } else if (targetImgUrl.includes('starkibris.net')) {
+          reqHeaders['Referer'] = 'https://www.starkibris.net/egazete/egazete.asp'
+        } else if (targetImgUrl.includes('gazetekayseri.com.tr')) {
+          reqHeaders['Referer'] = 'https://www.gazetekayseri.com.tr/'
+        } else if (targetImgUrl.includes('urguphaber.com.tr')) {
+          reqHeaders['Referer'] = 'https://www.urguphaber.com.tr/'
+        } else if (targetImgUrl.includes('nigdegunaydin.com')) {
+          reqHeaders['Referer'] = 'https://nigdegunaydin.com/'
+        } else if (targetImgUrl.includes('merhabahaber.com')) {
+          reqHeaders['Referer'] = 'https://www.merhabahaber.com/'
+        } else if (targetImgUrl.includes('yeniasir.com.tr')) {
+          reqHeaders['Referer'] = 'https://egazete.yeniasir.com.tr/'
+        } else if (targetImgUrl.includes('yeniyasamgazetesi10.com')) {
+          reqHeaders['Referer'] = 'https://yeniyasamgazetesi10.com/'
+        } else if (targetImgUrl.includes('gzt.com')) {
+          reqHeaders['Referer'] = 'https://gazetemanset.gzt.com/'
+        } else if (targetImgUrl.includes('turkgun.com')) {
+          reqHeaders['Referer'] = 'https://www.turkgun.com/'
+        } else if (targetImgUrl.includes('damgagazetesi.com')) {
+          reqHeaders['Referer'] = 'https://www.damgagazetesi.com/'
         } else if (targetImgUrl.includes('yerlibilimkurguyukseliyor.com')) {
           reqHeaders['Referer'] = 'https://yerlibilimkurguyukseliyor.com/'
         } else if (targetImgUrl.includes('bik.gov.tr')) {
@@ -1184,14 +1320,46 @@ export default {
           reqHeaders['Referer'] = 'https://www.guneygazetesi.com/'
         } else if (targetImgUrl.includes('haberantalya.com')) {
           reqHeaders['Referer'] = 'https://www.haberantalya.com/'
+        } else if (targetImgUrl.includes('5ocakgazetesi')) {
+          reqHeaders['Referer'] = 'https://www.5ocakgazetesi.com/'
+        } else if (targetImgUrl.includes('antalyaekspres')) {
+          reqHeaders['Referer'] = 'https://www.antalyaekspres.com.tr/'
+        } else if (targetImgUrl.includes('korfezstar.com')) {
+          reqHeaders['Referer'] = 'https://korfezstar.com/'
+        } else if (targetImgUrl.includes('kesinkarar.com')) {
+          reqHeaders['Referer'] = 'https://www.kesinkarar.com/'
+        } else if (targetImgUrl.includes('gunaydingazetesi.com.tr')) {
+          reqHeaders['Referer'] = 'https://www.gunaydingazetesi.com.tr/'
+        } else if (targetImgUrl.includes('alanyapostasi')) {
+          reqHeaders['Referer'] = 'https://www.alanyapostasi.com.tr/'
+        } else if (targetImgUrl.includes('alanyaturk')) {
+          reqHeaders['Referer'] = 'https://www.alanyaturk.com/'
+        } else if (targetImgUrl.includes('torosgazetesi.com')) {
+          reqHeaders['Referer'] = 'https://torosgazetesi.com/'
         } else if (targetImgUrl.includes('corumhaber') || targetImgUrl.includes('teimg.com')) {
           reqHeaders['Referer'] = 'https://corumhaber.net/'
         } else if (targetImgUrl.includes('yenialanya.com')) {
           reqHeaders['Referer'] = 'https://egazete.yenialanya.com/'
+        } else if (targetImgUrl.includes('aynendergi.com')) {
+          reqHeaders['Referer'] = 'https://aynendergi.com/'
+        } else if (targetImgUrl.includes('kayseri.bel.tr')) {
+          reqHeaders['Referer'] = 'https://www.kayseri.bel.tr/'
+        } else if (targetImgUrl.includes('ptt.gov.tr')) {
+          reqHeaders['Referer'] = 'https://www.ptt.gov.tr/'
+        } else if (targetImgUrl.includes('yesilay.org.tr')) {
+          reqHeaders['Referer'] = 'https://www.yesilay.org.tr/'
+        } else if (targetImgUrl.includes('karanfildergi.com.tr')) {
+          reqHeaders['Referer'] = 'https://karanfildergi.com.tr/'
         }
-        const imgRes = await fetch(targetImgUrl, {
+        const fetchOpts = {
           headers: reqHeaders,
-        })
+          cf: { cacheTtlByStatus: { '200-299': 86400, '400-599': 0 } },
+        }
+        let imgRes = await fetch(targetImgUrl, fetchOpts)
+        if (imgRes.status === 403 || imgRes.status === 429) {
+          await new Promise((r) => setTimeout(r, 450))
+          imgRes = await fetch(targetImgUrl, fetchOpts)
+        }
         if (!imgRes.ok) throw new Error(`HTTP ${imgRes.status}`)
         let contentType = imgRes.headers.get('content-type') || 'image/jpeg'
         const buffer = await imgRes.arrayBuffer()
@@ -1205,7 +1373,38 @@ export default {
         } else if (head.length >= 4 && head[0] === 0x25 && head[1] === 0x50 && head[2] === 0x44 && head[3] === 0x46) {
           contentType = 'application/pdf'
         }
-        return new Response(buffer, {
+        const cropParam = url.searchParams.get('crop')
+        if (cropParam && contentType.startsWith('image/') && !contentType.includes('svg')) {
+          const parts = cropParam.split(',').map(Number)
+          if (parts.length === 4 && parts.every((n) => Number.isFinite(n) && n >= 0 && n <= 100) && parts[2] > 0 && parts[3] > 0) {
+            const dim = getImageDimensions(buffer, contentType)
+            if (dim && dim.w > 0 && dim.h > 0) {
+              const [xp, yp, wp, hp] = parts
+              const vx = Math.round((dim.w * xp) / 100)
+              const vy = Math.round((dim.h * yp) / 100)
+              const vw = Math.max(1, Math.round((dim.w * wp) / 100))
+              const vh = Math.max(1, Math.round((dim.h * hp) / 100))
+              const bytes = new Uint8Array(buffer)
+              let bin = ''
+              for (let off = 0; off < bytes.length; off += 0x8000) {
+                bin += String.fromCharCode(...bytes.subarray(off, Math.min(off + 0x8000, bytes.length)))
+              }
+              const b64 = btoa(bin)
+              const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${vx} ${vy} ${vw} ${vh}" width="${vw}" height="${vh}" preserveAspectRatio="xMidYMid slice"><image href="data:${contentType};base64,${b64}" xlink:href="data:${contentType};base64,${b64}" x="0" y="0" width="${dim.w}" height="${dim.h}"/></svg>`
+              const svgResp = new Response(svg, {
+                status: 200,
+                headers: {
+                  'content-type': 'image/svg+xml; charset=utf-8',
+                  'access-control-allow-origin': '*',
+                  'cache-control': 'public, max-age=86400',
+                },
+              })
+              if (edgeCache) ctx?.waitUntil(edgeCache.put(cacheReq, svgResp.clone()).catch(() => {}))
+              return svgResp
+            }
+          }
+        }
+        const outResp = new Response(buffer, {
           status: 200,
           headers: {
             'content-type': contentType,
@@ -1213,6 +1412,8 @@ export default {
             'cache-control': 'public, max-age=86400',
           },
         })
+        if (edgeCache) ctx?.waitUntil(edgeCache.put(cacheReq, outResp.clone()).catch(() => {}))
+        return outResp
       } catch (err) {
         return reply({ error: `Görsel yüklenemedi: ${err.message}` }, 502)
       }
@@ -1492,6 +1693,36 @@ export default {
       return reply({ ok: true, inserted, skipped })
     }
 
+    if (url.pathname === '/api/refill-columns' && request.method === 'POST') {
+      if (!authorized(request, env)) return reply({ error: 'unauthorized' }, 401)
+      const payload = await request.json().catch(() => ({}))
+      const items = Array.isArray(payload?.items) ? payload.items : []
+      if (items.length === 0) return reply({ ok: true, updated: 0 })
+      let updated = 0
+      for (const it of items.slice(0, 100)) {
+        const body = Array.isArray(it.body) ? it.body.filter((p) => typeof p === 'string') : []
+        if (!it.slug || body.length === 0) continue
+        const res = await env.DB.prepare(
+          `UPDATE column_articles
+           SET body = ?,
+               excerpt = COALESCE(?, excerpt),
+               author_name = COALESCE(?, author_name),
+               author_image = COALESCE(?, author_image)
+           WHERE slug = ?`,
+        )
+          .bind(
+            JSON.stringify(body),
+            it.excerpt ?? null,
+            it.author_name ?? null,
+            it.author_image ?? null,
+            it.slug,
+          )
+          .run()
+        updated += res?.meta?.changes ?? 0
+      }
+      return reply({ ok: true, updated })
+    }
+
     if (url.pathname === '/api/column-like' && request.method === 'POST') {
       const { id } = await request.json().catch(() => ({}))
       if (!id) return reply({ error: 'missing_id' }, 400)
@@ -1502,7 +1733,23 @@ export default {
 
     if (url.pathname === '/api/news') {
       const includeBody = url.searchParams.get('include_body') === '1' || url.searchParams.get('full') === '1'
-      const reqLimit = Math.min(Number(url.searchParams.get('limit') ?? 1000), 2000)
+      const paged = url.searchParams.get('paged') === '1' ||
+        url.searchParams.has('offset') ||
+        url.searchParams.has('q') ||
+        url.searchParams.has('category')
+      if (paged && typeof store(env).page === 'function') {
+        const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit') ?? 20)))
+        const offset = Math.max(0, Number(url.searchParams.get('offset') ?? 0))
+        const q = url.searchParams.get('q') ?? ''
+        const category = url.searchParams.get('category') ?? ''
+        const pageRes = await store(env).page({ limit, offset, q, category, includeBody })
+        return reply(
+          { items: pageRes.items, count: pageRes.items.length, total: pageRes.total, hasMore: pageRes.hasMore },
+          200,
+          { 'cache-control': (q || includeBody) ? 'no-store' : 'public, max-age=120, stale-while-revalidate=600' },
+        )
+      }
+      const reqLimit = Math.min(Number(url.searchParams.get('limit') ?? 5000), 5000)
       const items = await store(env).all(reqLimit, includeBody)
       return reply(
         { items, count: items.length },
@@ -1617,3 +1864,35 @@ export default {
 }
 
 export { fromRow }
+
+/** JPEG veya PNG ikili tamponundan doğal genişlik ve yüksekliği okur. */
+function getImageDimensions(buffer, contentType) {
+  const u8 = new Uint8Array(buffer)
+  if (contentType === 'image/png' && u8.length >= 24) {
+    const w = (u8[16] << 24) | (u8[17] << 16) | (u8[18] << 8) | u8[19]
+    const h = (u8[20] << 24) | (u8[21] << 16) | (u8[22] << 8) | u8[23]
+    return w > 0 && h > 0 ? { w, h } : null
+  }
+  if (contentType === 'image/jpeg' && u8.length > 10 && u8[0] === 0xff && u8[1] === 0xd8) {
+    let i = 2
+    while (i + 9 < u8.length) {
+      if (u8[i] !== 0xff) {
+        i++
+        continue
+      }
+      while (i < u8.length && u8[i] === 0xff) i++
+      const marker = u8[i++]
+      if (marker === 0xd8 || marker === 0xd9 || (marker >= 0xd0 && marker <= 0xd7)) continue
+      if (i + 1 >= u8.length) break
+      const len = (u8[i] << 8) | u8[i + 1]
+      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+        const h = (u8[i + 3] << 8) | u8[i + 4]
+        const w = (u8[i + 5] << 8) | u8[i + 6]
+        return w > 0 && h > 0 ? { w, h } : null
+      }
+      if (len < 2) break
+      i += len
+    }
+  }
+  return null
+}

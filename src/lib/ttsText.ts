@@ -101,6 +101,14 @@ const READ_ALOUD: [string, string][] = [
 export function cleanForTts(text: string): string {
   if (!text) return ''
   let out = String(text)
+    .replace(
+      /Bu\s+(?:ses(?:li\s+(?:içerik|anlatım|okuma)|\s+kayd[ıi]|\s+dosyas[ıi]|\s+kay[ıi]t\s+cihaz[ıi])?|seslendirme)\s+otomatik\s+olarak\s+oluşturulmuştur\.?\s*/gi,
+      ' ',
+    )
+    .replace(
+      /(?:Lütfen\s+)?(?:(?:herhangi\s+bir|bir)\s+)?(?:sorun(?:la\s+karşılaşırsanız|\s+yaşarsanız|\s+varsa|\s+fark\s+ederseniz)?|sorunuz|hata(?:\s+durumunda|\s+fark\s+ederseniz)?|geri\s+bildiriminiz|bize\s+iletmek\s+istediğiniz\s+bir\s+konu)(?:\s+(?:varsa|olursa|halinde))?\s*(?:lütfen\s+)?bize\s+bildirin\.?\s*/gi,
+      ' ',
+    )
     .replace(/<[^>]+>/g, ' ')
     .replace(/\[([^\]]+)\]\((?:https?:\/\/|www\.)[^)]+\)/g, '$1')
     .replace(/https?:\/\/\S+|www\.\S+/g, ' ')

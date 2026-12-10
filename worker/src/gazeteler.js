@@ -27,37 +27,41 @@ const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
 
 export const TARGET_NEWSPAPERS = [
-
   { name: 'Sözcü', slug: 'sozcu-gazetesi-manseti' },
-
   { name: 'Nefes', slug: 'nefes-gazetesi-manseti' },
-
   { name: 'Karar', slug: 'karar-gazetesi-manseti' },
-
   { name: 'Tavır', slug: 'tavir-gazetesi-manseti' },
-
   { name: 'Korkusuz', slug: 'korkusuz-gazetesi-manseti' },
-
   { name: 'Birgün', slug: 'birgun-gazetesi-manseti' },
-
   { name: 'Evrensel', slug: 'evrensel-gazetesi-manseti' },
-
   { name: 'Yeniçağ', slug: 'yenicag-gazetesi-manseti' },
-
   { name: 'Oksijen', slug: 'oksijen-gazetesi-gazetesi-manseti' },
-
   { name: 'Posta', slug: 'posta-gazetesi-manseti' },
-
   { name: 'Hürriyet', slug: 'hurriyet-gazetesi-manseti' },
-
   { name: 'Milliyet', slug: 'milliyet-gazetesi-manseti' },
-
   { name: 'Sabah', slug: 'sabah-gazetesi-manseti' },
-
   { name: 'Takvim', slug: 'takvim-gazetesi-manseti' },
-
   { name: 'Türkiye', slug: 'turkiye-gazetesi-gazetesi-manseti' },
-
+  { name: 'Diriliş Postası', slug: 'dirilis-postasi-gazetesi-manseti' },
+  { name: 'Yeni Asya', slug: 'yeni-asya-gazetesi-manseti' },
+  { name: 'Yeni Birlik', slug: 'yenibirlik-gazetesi-manseti' },
+  { name: 'Türkgün', slug: 'turkgun-gazetesi-manseti' },
+  { name: 'Yeni Şafak', slug: 'yeni-safak-gazetesi-manseti' },
+  { name: 'Yeni Akit', slug: 'yeni-akit-gazetesi-manseti' },
+  { name: 'Akşam', slug: 'aksam-gazetesi-manseti' },
+  { name: 'Milli Gazete', slug: 'milli-gazete-gazetesi-manseti' },
+  { name: 'Milat', slug: 'milat-gazetesi-manseti' },
+  { name: 'Aydınlık', slug: 'aydinlik-gazetesi-gazetesi-manseti' },
+  { name: 'Daily Sabah', slug: 'daily-sabah-gazetesi-manseti' },
+  { name: 'Daily News', slug: 'hurriyet-daily-news-gazetesi-manseti' },
+  { name: 'Cumhuriyet', slug: 'cumhuriyet-gazetesi-manseti' },
+  { name: 'Dünya', slug: 'dunya-gazetesi-manseti' },
+  { name: 'Yeni Asır', slug: 'yeni-asir-gazetesi-manseti' },
+  { name: 'NBE Ekonomi', slug: 'nbe-ekonomi-gazetesi-manseti' },
+  { name: 'Doğru Haber', slug: 'dogru-haber-gazetesi-manseti' },
+  { name: 'Sonsöz', slug: 'sonsoz-gazetesi-manseti' },
+  { name: 'Anayurt', slug: 'anayurt-gazetesi-manseti' },
+  { name: 'Yeni Yaşam', slug: 'yeni-yasam-gazetesi-manseti' },
 ]
 
 // Başlangıç / güvenilir yedek kapak haritası (hiçbir kart boş kalmasın diye)
@@ -146,15 +150,6 @@ const FALLBACK_AKSAM = {
   date: '9 Kasım 2026',
   thumb: 'https://members.esmedya.com.tr/images/products/678b88d4-53fc-463d-ad4a-a035ce675c96.jpg',
   pdf: 'https://members.esmedya.com.tr/pdf/products/1269fb9c-feeb-4919-8669-e931fe641040.pdf',
-}
-
-const FALLBACK_TURKIYE = {
-  id: 'turkiye_2026-11-15',
-  name: 'Türkiye',
-  title: 'Türkiye Gazetesi',
-  date: '15 Kasım 2026',
-  thumb: '/api/proxy-image?url=' + encodeURIComponent('https://www.turkiyegazetesi.com.tr/i/gazete/2026/11/15/1115-001.jpg'),
-  pdf: 'https://egitim.store/gazeteler/turkiye-gazetesi-2026-11-15.pdf',
 }
 
 const FALLBACK_AGOS = {
@@ -309,6 +304,60 @@ function getTurkeyDate(offsetDays = 0) {
 
 }
 
+function extractIsoFromUrlOrText(raw) {
+  if (!raw) return ''
+  const s = String(raw).toLowerCase()
+  const trM = s.match(/(\d{1,2})[-_](ocak|subat|şubat|mart|nisan|mayis|mayıs|haziran|temmuz|agustos|ağustos|eylul|eylül|ekim|kasim|kasım|aralik|aralık)[-_](20\d{2})/)
+  if (trM && TR_MONTHS_MAP[trM[2]]) {
+    return `${trM[3]}-${TR_MONTHS_MAP[trM[2]]}-${String(trM[1]).padStart(2, '0')}`
+  }
+  const slashM = s.match(/\/(20\d{2})\/(\d{2})\/(\d{2})\//)
+  if (slashM) return `${slashM[1]}-${slashM[2]}-${slashM[3]}`
+  const isoM = s.match(/(20\d{2})[-_](\d{2})[-_](\d{2})/)
+  if (isoM) return `${isoM[1]}-${isoM[2]}-${isoM[3]}`
+  return ''
+}
+
+function parseItemIso(dateStr, idStr = '') {
+  const s = String(dateStr || '').trim()
+  const iso = s.match(/(20\d{2})-(\d{2})-(\d{2})/)
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`
+  const dmy = s.match(/(\d{1,2})\.(\d{1,2})\.(20\d{2})/)
+  if (dmy) return `${dmy[3]}-${String(dmy[2]).padStart(2, '0')}-${String(dmy[1]).padStart(2, '0')}`
+  const tr = s.toLowerCase().match(/(\d{1,2})\s+([a-zçğıöşü]+)\s+(20\d{2})/)
+  if (tr && TR_MONTHS_MAP[tr[2]]) {
+    return `${tr[3]}-${TR_MONTHS_MAP[tr[2]]}-${String(tr[1]).padStart(2, '0')}`
+  }
+  const idIso = String(idStr || '').match(/(20\d{2})-?(\d{2})-?(\d{2})/)
+  if (idIso) return `${idIso[1]}-${idIso[2]}-${idIso[3]}`
+  return ''
+}
+
+function sanitizeTamSayiItem(item) {
+  if (!item || typeof item !== 'object') return item
+  const todayIso = getTurkeyDate(0).iso
+  const maxAllowedIso = getTurkeyDate(1).iso
+  const parsedIso = parseItemIso(item.date, item.id)
+  if (!parsedIso || parsedIso <= maxAllowedIso) return item
+
+  const fromPdf = extractIsoFromUrlOrText(item.pdf)
+  const fromThumb = extractIsoFromUrlOrText(item.thumb)
+  const safeIso =
+    (fromPdf && fromPdf <= maxAllowedIso && fromPdf) ||
+    (fromThumb && fromThumb <= maxAllowedIso && fromThumb) ||
+    todayIso
+
+  const fixedId = String(item.id || '').includes(parsedIso)
+    ? String(item.id).replace(parsedIso, safeIso)
+    : item.id
+
+  return {
+    ...item,
+    id: fixedId,
+    date: formatTurkishDate(safeIso),
+  }
+}
+
 async function probeUrl(url, timeoutMs = 4000) {
 
   try {
@@ -347,8 +396,8 @@ async function fetchAksam() {
   const diffDays = Math.round((new Date(trToday.iso).getTime() - new Date('2026-11-07').getTime()) / 86400000)
   const baseId = 17282 + diffDays
 
-  // Erken yüklenen sayıları ve son 5 günü tara
-  for (let id = baseId + 2; id >= baseId - 5; id--) {
+  // Erken yüklenen yarınki sayıları ve ID kaymalarını da yakalamak için +4..-5 aralığını tara
+  for (let id = baseId + 4; id >= baseId - 5; id--) {
     try {
       const res = await fetch(`https://members.esmedya.com.tr/products?productId=${id}&memberId=0`, {
         headers: { 'User-Agent': UA },
@@ -376,86 +425,82 @@ async function fetchAksam() {
 /** Cumhuriyet gazetesinin en güncel sayısını e-Arşiv API'sinden çeker. */
 
 async function fetchCumhuriyet() {
-
-  for (let offset = 0; offset <= 3; offset++) {
-
-    const dt = new Date(Date.now() - offset * 86400000)
-
+  // Türkiye saatine göre yarın (+1 erken baskı), bugün (0) ve son 3 günü sırayla tara
+  for (const offset of [1, 0, -1, -2, -3]) {
+    const tr = getTurkeyDate(offset)
     try {
-
       const res = await fetch('https://egazete.cumhuriyet.com.tr/Monitor/GetAllWithSearch', {
-
         method: 'POST',
-
         headers: {
-
           'Content-Type': 'application/json',
-
           'User-Agent': UA,
-
           Referer: 'https://egazete.cumhuriyet.com.tr/',
-
         },
-
         body: JSON.stringify({
-
-          Year: dt.getFullYear(),
-
-          Month: dt.getMonth() + 1,
-
-          Day: dt.getDate(),
-
+          Year: Number(tr.y),
+          Month: Number(tr.m),
+          Day: Number(tr.d),
         }),
-
       })
-
       if (res.ok) {
-
         const list = await res.json()
-
         if (Array.isArray(list) && list.length > 0) {
-
           const first = list[0]
-
           const cover = first.NewspaperCover || ''
-
           const pdf = cover
-
             ? cover.replace(/_1_thumbnail\.jpe?g$/i, '.pdf').replace(/_thumbnail\.jpe?g$/i, '.pdf')
-
             : ''
-
           return {
-
-            id: `cumhuriyet_${first.IdNewspaperPage || dt.toISOString().slice(0, 10)}`,
-
+            id: `cumhuriyet_${first.IdNewspaperPage || tr.iso}`,
             name: 'Cumhuriyet',
-
             title: 'Cumhuriyet',
-
-            date: formatTurkishDate(first.NewspaperDate || `${dt.getDate()}.${dt.getMonth() + 1}.${dt.getFullYear()}`),
-
+            date: formatTurkishDate(first.NewspaperDate || `${tr.d}.${tr.m}.${tr.y}`),
             thumb: cover ? `https://egazete.cumhuriyet.com.tr${cover}` : '',
-
             pdf: pdf ? `https://egazete.cumhuriyet.com.tr${pdf}` : '',
-
           }
-
         }
-
       }
-
     } catch {}
-
   }
-
   return null
-
 }
 
 /** Posta gazetesinin en güncel tam sayısını Voltran e-Gazete API'sinden çeker. */
 
 /** Voltran API üzerinden gazete çeker (Posta / Fanatik) */
+async function isImageUrlReachable(url) {
+  if (!url) return false
+  const headers = { 'User-Agent': 'okhttp/5.0.0-alpha.14' }
+  try {
+    const headRes = await fetch(url, { method: 'HEAD', headers })
+    const ct = (headRes.headers.get('content-type') || '').toLowerCase()
+    if (headRes.ok && (ct.startsWith('image/') || ct === 'application/octet-stream')) {
+      return true
+    }
+    if (headRes.status === 405 || headRes.status === 501) {
+      const getRes = await fetch(url, {
+        headers: { ...headers, Range: 'bytes=0-32' },
+      })
+      const gct = (getRes.headers.get('content-type') || '').toLowerCase()
+      return getRes.ok && (gct.startsWith('image/') || gct === 'application/octet-stream')
+    }
+    return false
+  } catch {
+    return false
+  }
+}
+
+async function isValidVoltranResult(built) {
+  if (!built || !built.pages || built.pages.length === 0) return false
+  const primary = built.pages[0]?.img || built.thumb
+  const thumb = built.thumb && built.thumb !== primary ? built.thumb : ''
+  const [okPrimary, okThumb] = await Promise.all([
+    isImageUrlReachable(primary),
+    thumb ? isImageUrlReachable(thumb) : Promise.resolve(true),
+  ])
+  return okPrimary && okThumb
+}
+
 async function fetchVoltranGazete(app, displayName) {
   const deviceId = `${app}_web_` + Date.now().toString(36)
   const tried = new Set()
@@ -475,7 +520,10 @@ async function fetchVoltranGazete(app, displayName) {
 
       const parts = (issueData?.parts || []).filter((p) => (p.pages || []).length)
       if (parts.length > 0) {
-        return buildVoltranGazeteResult(app, displayName, parts, date)
+        const built = buildVoltranGazeteResult(app, displayName, parts, date)
+        if (await isValidVoltranResult(built)) {
+          return built
+        }
       }
 
       const smart = issueData?.smartDate ? ddmmYYYYToISO(issueData.smartDate) : null
@@ -489,7 +537,10 @@ async function fetchVoltranGazete(app, displayName) {
           const issueData2 = await res2.json()
           const parts2 = (issueData2?.parts || []).filter((p) => (p.pages || []).length)
           if (parts2.length > 0) {
-            return buildVoltranGazeteResult(app, displayName, parts2, smart)
+            const built2 = buildVoltranGazeteResult(app, displayName, parts2, smart)
+            if (await isValidVoltranResult(built2)) {
+              return built2
+            }
           }
         }
       }
@@ -540,46 +591,6 @@ function buildVoltranGazeteResult(app, displayName, parts, actualDate) {
 /** Posta gazetesinin en güncel tam sayısını çeker. */
 async function fetchPosta() {
   return await fetchVoltranGazete('posta', 'Posta')
-}
-
-/** 
- * Türkiye gazetesinin güncel sayısını tespit eder.
- * egitim.store/gazeteler/ üzerindeki güncel PDF'i doğrular.
- * Eğer günün sayısı hazırsa onu, henüz hazır değilse dünün sayısını döner.
- */
-async function fetchTurkiye() {
-  const trToday = getTurkeyDate(0)
-  const trYesterday = getTurkeyDate(-1)
-
-  const candidateDates = [trToday, trYesterday]
-
-  for (const cand of candidateDates) {
-    const [year, month, day] = cand.iso.split('-')
-    const pdfUrl = `https://egitim.store/gazeteler/turkiye-gazetesi-${cand.iso}.pdf`
-    const thumbUrl = `https://www.turkiyegazetesi.com.tr/i/gazete/${year}/${month}/${day}/${month}${day}-001.jpg`
-
-    try {
-      // PDF'in gerçekten yayında olduğunu hızlı bir HEAD isteği ile doğrula
-      const res = await fetch(pdfUrl, {
-        method: 'HEAD',
-        headers: { 'User-Agent': UA },
-        cf: { cacheTtl: 300 }, // 5 dakika edge önbellek
-      })
-
-      if (res.ok) {
-        return {
-          id: `turkiye_${cand.iso}`,
-          name: 'Türkiye',
-          title: 'Türkiye Gazetesi',
-          date: formatTurkishDate(cand.iso),
-          thumb: `/api/proxy-image?url=${encodeURIComponent(thumbUrl)}`,
-          pdf: pdfUrl,
-        }
-      }
-    } catch {}
-  }
-
-  return FALLBACK_TURKIYE
 }
 
 /** Sözcü gazetesinin en güncel tam sayısını web edisyonundan çeker. */
@@ -1189,21 +1200,36 @@ async function fetchSonsoz() {
       ekim: '10', kasim: '11', 'kasım': '11', aralik: '12', 'aralık': '12',
     }
 
-    const listRes = await fetch('https://sonsoz.com.tr/egazete/', {
+    const listRes = await fetch(`https://sonsoz.com.tr/egazete?_=${Date.now()}`, {
       headers: { 'User-Agent': UA, Accept: 'text/html' },
     })
     if (!listRes.ok) return null
     const html = await listRes.text()
 
-    const m = html.match(/href=["'](\/egazete\/(\d{1,2})-([a-zçğıöşü]+)-(\d{4}))["']/i)
-    if (!m) return null
+    const linkRe = /href=["'](\/egazete\/(\d{1,2})-([a-zçğıöşü]+)-(\d{4}))["']/gi
+    const maxAllowedIso = getTurkeyDate(1).iso
+    const todayIso = getTurkeyDate(0).iso
+    let best = null
+    let lm
+    while ((lm = linkRe.exec(html)) !== null) {
+      const day = String(lm[2]).padStart(2, '0')
+      const monthName = lm[3].toLowerCase()
+      const month = TR_MONTHS_MAP[monthName] || '01'
+      const year = lm[4]
+      let isoDate = `${year}-${month}-${day}`
+      if (isoDate > maxAllowedIso) {
+        const pos = lm.index
+        const cardChunk = html.slice(Math.max(0, pos - 400), Math.min(html.length, pos + 600))
+        const recovered = extractIsoFromUrlOrText(cardChunk)
+        isoDate = recovered && recovered <= maxAllowedIso ? recovered : todayIso
+      }
+      if (!best || isoDate > best.isoDate) {
+        best = { detailPath: lm[1], isoDate }
+      }
+    }
+    if (!best) return null
 
-    const detailPath = m[1]
-    const day = String(m[2]).padStart(2, '0')
-    const monthName = m[3].toLowerCase()
-    const month = TR_MONTHS_MAP[monthName] || '01'
-    const year = m[4]
-    const isoDate = `${year}-${month}-${day}`
+    const { detailPath, isoDate } = best
 
     const idx = html.indexOf(detailPath)
     const chunk = html.slice(Math.max(0, idx - 400), Math.min(html.length, idx + 600))
@@ -1309,13 +1335,19 @@ async function fetchMilliGazete() {
 
 async function fetchMansetler(prevMap = {}) {
   const map = new Map()
-  const todayTr = formatTurkishDate(new Date().toISOString().slice(0, 10))
+  const todayTr = formatTurkishDate(getTurkeyDate(0).iso)
 
-  // 1. Gazeteoku gazeteler sayfası (tek istekte 14 gazetenin tümü çekilir)
+  const [gazeteokuRes, yeniAsirRes, gztRes, yeniYasamRes] = await Promise.allSettled([
+    fetch('https://www.gazeteoku.com/gazeteler', { headers: { 'User-Agent': UA } }),
+    fetch('https://egazete.yeniasir.com.tr/', { headers: { 'User-Agent': UA, Accept: 'text/html' } }),
+    fetch('https://gazetemanset.gzt.com/', { headers: { 'User-Agent': UA, Accept: 'text/html', 'Accept-Language': 'tr-TR,tr;q=0.9' } }),
+    fetch('https://yeniyasamgazetesi10.com/wp-json/wp/v2/media?per_page=5&search=page-0001', { headers: { 'User-Agent': UA, Accept: 'application/json' } }),
+  ])
+
+  // 1. Gazeteoku gazeteler sayfası (tek istekte ulusal gazetelerin büyük çoğunluğu)
   try {
-    const res = await fetch('https://www.gazeteoku.com/gazeteler', { headers: { 'User-Agent': UA } })
-    if (res.ok) {
-      const html = await res.text()
+    if (gazeteokuRes.status === 'fulfilled' && gazeteokuRes.value.ok) {
+      const html = await gazeteokuRes.value.text()
       const cards = html.match(/<a[^>]+href="https:\/\/www\.gazeteoku\.com\/gazeteler\/[^"]+"[\s\S]*?<\/a>/gi) || []
       for (const card of cards) {
         const slugMatch = card.match(/href="https:\/\/www\.gazeteoku\.com\/gazeteler\/([^"]+)"/i)
@@ -1334,20 +1366,100 @@ async function fetchMansetler(prevMap = {}) {
     console.warn('[gazeteler] gazeteoku toplu okuma hatasi:', String(err?.message ?? err).slice(0, 100))
   }
 
+  // 2. Yeni Asır e-Gazete
+  try {
+    if (yeniAsirRes.status === 'fulfilled' && yeniAsirRes.value.ok) {
+      const html = await yeniAsirRes.value.text()
+      const imgTagM = html.match(/<img[^>]+id=["']newspaperImg["'][^>]*>/i)
+      const srcM = (imgTagM?.[0] || html).match(/src=["'](\/eGazete\/image\/[^"']+)["']/i)
+      if (srcM) {
+        const absUrl = `https://egazete.yeniasir.com.tr${srcM[1]}`
+        const proxied = `/api/proxy-image?url=${encodeURIComponent(absUrl)}`
+        const dtM = html.match(/<span[^>]+class=["'][^"']*\bdate\b[^"']*["'][^>]*>([^<]+)<\/span>/i)
+        let dateStr = dtM ? dtM[1].split(',')[0].trim() : ''
+        if (!dateStr) {
+          const pm = srcM[1].match(/\/(20\d{2})\/(\d{1,2})\/(\d{1,2})\//)
+          if (pm) dateStr = `${pm[1]}-${String(pm[2]).padStart(2, '0')}-${String(pm[3]).padStart(2, '0')}`
+        }
+        map.set('yeni-asir-gazetesi-manseti', { thumb: proxied, full: proxied, date: formatTurkishDate(dateStr || todayTr) })
+      }
+    }
+  } catch (err) {
+    console.warn('[gazeteler] Yeni Asir manset hatasi:', String(err?.message ?? err).slice(0, 100))
+  }
+
+  // 3. GZT Manşet (NBE Ekonomi, Doğru Haber, Sonsöz, Anayurt)
+  try {
+    if (gztRes.status === 'fulfilled' && gztRes.value.ok) {
+      const html = await gztRes.value.text()
+      const articles = html.split('<article class="newspaper-headline-card">').slice(1)
+      for (const art of articles) {
+        const content = art.split('</article>')[0]
+        const srcM = content.match(/src=["']([^"']+)["']/)
+        const nameM = content.match(/<span class="newspaper-headline-card-name-line">([^<]+)<\/span>/)
+        const altM = content.match(/alt=["']([^"']*)["']/)
+        const rawName = decodeEntities(nameM ? nameM[1] : (altM ? altM[1] : '')).trim()
+        const imgSrc = srcM ? srcM[1] : ''
+        if (!rawName || !imgSrc.startsWith('http')) continue
+        let slug = ''
+        if (/nas[ıi]l\s+bir\s+ekonomi/i.test(rawName)) slug = 'nbe-ekonomi-gazetesi-manseti'
+        else if (/do[ğg]ru\s+haber/i.test(rawName)) slug = 'dogru-haber-gazetesi-manseti'
+        else if (/sons[öo]z/i.test(rawName)) slug = 'sonsoz-gazetesi-manseti'
+        else if (/anayurt/i.test(rawName)) slug = 'anayurt-gazetesi-manseti'
+        if (slug) {
+          const proxied = `/api/proxy-image?url=${encodeURIComponent(imgSrc)}`
+          map.set(slug, { thumb: proxied, full: proxied, date: todayTr })
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[gazeteler] GZT manset hatasi:', String(err?.message ?? err).slice(0, 100))
+  }
+
+  // 4. Yeni Yaşam (WordPress media API)
+  try {
+    if (yeniYasamRes.status === 'fulfilled' && yeniYasamRes.value.ok) {
+      const arr = await yeniYasamRes.value.json().catch(() => null)
+      if (Array.isArray(arr)) {
+        const valid = arr
+          .filter((x) => x?.source_url && /\.(?:jpe?g|png|webp)$/i.test(x.source_url))
+          .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+        if (valid[0]) {
+          const fullUrl = valid[0].source_url
+          const thumbUrl =
+            valid[0].media_details?.sizes?.medium_large?.source_url ||
+            valid[0].media_details?.sizes?.medium?.source_url ||
+            fullUrl
+          const iso = String(valid[0].date || '').slice(0, 10)
+          map.set('yeni-yasam-gazetesi-manseti', {
+            thumb: `/api/proxy-image?url=${encodeURIComponent(thumbUrl)}`,
+            full: `/api/proxy-image?url=${encodeURIComponent(fullUrl)}`,
+            date: formatTurkishDate(iso || todayTr),
+          })
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[gazeteler] Yeni Yasam manset hatasi:', String(err?.message ?? err).slice(0, 100))
+  }
+
   // Oksijen haftalık gazetesinin güncel sayısını güvenli CDN görseliyle besle (Gazeteoku'da Oksijen yer almaz)
   map.set('oksijen-gazetesi-gazetesi-manseti', FALLBACK_MANSETLER['oksijen-gazetesi-gazetesi-manseti'])
 
-  // Listeyi orijinal sırayla hazırla: önce taze map, sonra prevMap, en son FALLBACK
+  // Listeyi orijinal sırayla hazırla: önce taze map, sonra prevMap, en son FALLBACK; boş kart döndürme
   return TARGET_NEWSPAPERS.map((t) => {
     const data = map.get(t.slug) || (prevMap && prevMap[t.slug]) || FALLBACK_MANSETLER[t.slug]
+    const thumb = data?.thumb || FALLBACK_MANSETLER[t.slug]?.thumb || ''
+    const full = data?.full || FALLBACK_MANSETLER[t.slug]?.full || ''
+    if (!thumb && !full) return null
     return {
       name: t.name,
       slug: t.slug,
-      thumb: data?.thumb || FALLBACK_MANSETLER[t.slug]?.thumb || '',
-      full: data?.full || FALLBACK_MANSETLER[t.slug]?.full || '',
+      thumb,
+      full,
       date: formatTurkishDate(data?.date || todayTr),
     }
-  })
+  }).filter(Boolean)
 }
 
 const SLUG_MONTH_MAP = {
@@ -2027,7 +2139,9 @@ async function fetchOksijen(env) {
     })
     if (!listRes.ok) return null
     const listData = await listRes.json()
-    const candidates = (listData?.data || []).filter((x) => x.type === 'oksijen' && x.id)
+    const candidates = (listData?.data || [])
+      .filter((x) => x.type === 'oksijen' && x.id)
+      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
     if (!candidates.length && listData?.data?.[0]?.id) candidates.push(listData.data[0])
     if (!candidates.length) return null
 
@@ -2098,30 +2212,28 @@ async function fetchOksijen(env) {
 async function fetchBirgun() {
   try {
     const trNow = Date.now() + 3 * 3600 * 1000
-    const offsets = [1, 0, -1, -2, -3, -4]
-    const candidates = offsets.map((off) => {
+    const makeCand = (off) => {
       const d = new Date(trNow + off * 86400000)
       const y = d.getUTCFullYear()
       const m = String(d.getUTCMonth() + 1).padStart(2, '0')
       const day = String(d.getUTCDate()).padStart(2, '0')
-      return { ymd: `${y}${m}${day}`, isoDate: `${y}-${m}-${day}` }
-    })
+      return { ymd: `${y}${m}${day}`, isoDate: `${y}-${m}-${day}`, pdfUrl: `https://abone.birgun.net/storage/gazete/${y}${m}${day}.pdf` }
+    }
+    const probe = async (c) => {
+      try {
+        const r = await fetch(c.pdfUrl, { method: 'HEAD', headers: { 'User-Agent': UA } })
+        const ct = (r.headers.get('content-type') || '').toLowerCase()
+        if (r.ok && (ct.includes('pdf') || ct.includes('octet-stream'))) return c
+      } catch {}
+      return null
+    }
 
-    const checks = await Promise.all(
-      candidates.map(async (c) => {
-        const pdfUrl = `https://abone.birgun.net/storage/gazete/${c.ymd}.pdf`
-        try {
-          const r = await fetch(pdfUrl, { method: 'HEAD', headers: { 'User-Agent': UA } })
-          const ct = (r.headers.get('content-type') || '').toLowerCase()
-          if (r.ok && (ct.includes('pdf') || ct.includes('octet-stream'))) {
-            return { ...c, pdfUrl }
-          }
-        } catch {}
-        return null
-      }),
-    )
-
-    const hit = checks.find(Boolean)
+    const firstPass = await Promise.all([probe(makeCand(1)), probe(makeCand(0))])
+    let hit = firstPass.find(Boolean)
+    if (!hit) {
+      const secondPass = await Promise.all([probe(makeCand(-1)), probe(makeCand(-2))])
+      hit = secondPass.find(Boolean)
+    }
     if (!hit) return null
 
     const rawThumb = `https://static.birgun.net/resim/gazete/${hit.ymd}.jpg`
@@ -2148,18 +2260,33 @@ async function fetchBirgun() {
 /** 8. Evrensel gazetesinin en güncel tam sayısını (orijinal şifresiz vektörel PDF) çeker. */
 async function fetchEvrensel() {
   try {
-    const res = await fetch('https://app.evrensel.net/api_get_issues.php', {
-      headers: { 'User-Agent': UA, Accept: 'application/json' },
-    })
-    if (!res.ok) return null
-    const data = await res.json()
-    const files = (Array.isArray(data) ? data : data?.issues || [])
-      .map((x) => (typeof x === 'string' ? x : x.file || x.name || ''))
-      .filter((x) => /EVR\d{8}\.pdf/i.test(x))
+    const trToday = getTurkeyDate(0)
+    const todayYmd = `${trToday.y}${trToday.m}${trToday.d}`
+    const todayFile = `EVR${todayYmd}.pdf`
+    const [todayHead, res] = await Promise.all([
+      fetch(`https://www.evrensel.net/abone/egazete/pdf/${todayFile}`, {
+        method: 'HEAD',
+        headers: { 'User-Agent': UA },
+      }).catch(() => null),
+      fetch(`https://app.evrensel.net/api_get_issues.php?_=${Date.now()}`, {
+        headers: { 'User-Agent': UA, Accept: 'application/json' },
+      }).catch(() => null),
+    ])
 
-    if (!files.length) return null
-    files.sort().reverse()
-    const latestFile = files[0]
+    let latestFile = ''
+    if (todayHead && todayHead.ok) {
+      latestFile = todayFile
+    } else if (res && res.ok) {
+      const data = await res.json()
+      const files = (Array.isArray(data) ? data : data?.issues || [])
+        .map((x) => (typeof x === 'string' ? x : x.file || x.name || ''))
+        .filter((x) => /EVR\d{8}\.pdf/i.test(x))
+      if (files.length) {
+        files.sort().reverse()
+        latestFile = files[0]
+      }
+    }
+    if (!latestFile) return null
     const m = latestFile.match(/EVR(\d{4})(\d{2})(\d{2})\.pdf/i)
     if (!m) return null
     const [, y, mo, d] = m
@@ -2342,14 +2469,14 @@ async function fetchTunaydin() {
   }
 }
 
-/** 12. Agos haftalık gazetesinin en güncel sayısını (çoklu sayfa vektör PDF) çeker. */
-async function fetchAgos() {
+/** 12. Agos haftalık gazetesinin en güncel sayısını (gelecek tarihli/yarınki sayı dahil, dinamik çoklu sayfa PDF) çeker. */
+export async function fetchAgos() {
   try {
-    let detectedIssueNo = 1574
-    let detectedThumb = 'https://static.agos.com.tr/2026/11/agos-sayfa-1-renkli-1574.jpg'
-    let viewerSlugDate = ''
+    let detectedThumb = ''
+    let detectedIssueNo = 0
+    let viewerIsoDate = ''
 
-    // 1. Agos ana sayfasından yüklenen sayı kapağını ve viewer bağlantısını tara
+    // 1. Agos e-gazete sayfasından güncel kapak ve viewer tarihini tara
     try {
       const res = await fetch('https://www.agos.com.tr/tr/e-gazete', {
         headers: { 'User-Agent': UA },
@@ -2359,48 +2486,85 @@ async function fetchAgos() {
         const allThumbs = [...html.matchAll(/https?:\/\/static\.agos\.com\.tr\/[^\s"'<>]+\/agos-sayfa-1-renkli[^\s"'<>]*\.jpg/gi)].map((m) => m[0])
         if (allThumbs.length) {
           detectedThumb = allThumbs[0]
-          const numM = detectedThumb.match(/15\d{2}/)
-          if (numM) detectedIssueNo = parseInt(numM[0], 10)
+          const numM = detectedThumb.match(/(\d{4})\.jpg/i)
+          if (numM) detectedIssueNo = parseInt(numM[1], 10)
         }
-        // Sitedeki dijital viewer bağlantısını tara: /agos-gazetesi-06-11-2026-404608/sayfa
         const vm = html.match(/viewer\.agos\.com\.tr\/agos-gazetesi-(\d{2})-(\d{2})-(\d{4})-(\d+)/i)
         if (vm) {
-          viewerSlugDate = `${vm[1]}_${vm[2]}_${vm[3]}`
+          viewerIsoDate = `${vm[3]}-${vm[2]}-${vm[1]}`
         }
       }
     } catch (scrapeErr) {
       console.warn('[gazeteler] Agos e-gazete scrape uyarisi:', scrapeErr?.message)
     }
 
-    // 2. Yeni sayının (örn: 1575 - 13 Kasım) 16 sayfalık PDF'i sunucuda GERÇEKTEN var mı doğrula!
-    // Yalnızca kapak yüklenip PDF henüz eklenmemişse son tam sayı (1574 - 6 Kasım) sunulur.
-    let activeIssueNo = 1574
-    let activeThumb = 'https://static.agos.com.tr/2026/11/agos-sayfa-1-renkli-1574.jpg'
-    let activeDate = '6 Kasım 2026 · 1574. Sayı'
-    let folderDate = '06_11_2026'
+    // 2. Bugün +3 gün ileriye kadar (Perşembe akşamı çıkan yarınki Cuma sayısı dahil)
+    //    ve son 4 haftanın Cuma tarihlerini dinamik üretip en yeni hazır PDF klasörünü bul.
+    const trNow = Date.now() + 3 * 3600 * 1000
+    const candMap = new Map()
+    const addDate = (ms) => {
+      const d = new Date(ms)
+      const y = String(d.getUTCFullYear())
+      const m = String(d.getUTCMonth() + 1).padStart(2, '0')
+      const day = String(d.getUTCDate()).padStart(2, '0')
+      const iso = `${y}-${m}-${day}`
+      if (!candMap.has(iso)) candMap.set(iso, { iso, y, m, d: day, folder: `${day}_${m}_${y}` })
+    }
 
-    if (detectedIssueNo >= 1575) {
-      // 13 Kasım Cuma blob klasörünü doğrudan HEAD isteğiyle doğrula
-      const is1575BlobReady = await fetch(
-        'https://wikilalacom.blob.core.windows.net/bookpdf/Files/EXCEL/Agos_1996/2026/11/13_11_2026/01.pdf',
-        { method: 'HEAD', headers: { 'User-Agent': UA } },
-      ).then((r) => r.ok).catch(() => false)
-
-      const isViewerUpdated = viewerSlugDate && viewerSlugDate !== '06_11_2026'
-
-      if (is1575BlobReady || isViewerUpdated) {
-        activeIssueNo = detectedIssueNo
-        activeThumb = detectedThumb
-        activeDate = '13 Kasım 2026 · 1575. Sayı'
-        folderDate = is1575BlobReady ? '13_11_2026' : viewerSlugDate
+    // Önümüzdeki 3 gün içinde veya son 28 günde denk gelen tüm Cuma günleri (+ bugün/yarın güvenlik amaçlı)
+    for (let off = 3; off >= -28; off--) {
+      const ms = trNow + off * 86400000
+      const dow = new Date(ms).getUTCDay() // 5 = Cuma
+      if (dow === 5 || off === 1 || off === 0) {
+        addDate(ms)
       }
     }
+    if (viewerIsoDate) {
+      const [vy, vm, vd] = viewerIsoDate.split('-')
+      if (!candMap.has(viewerIsoDate)) {
+        candMap.set(viewerIsoDate, { iso: viewerIsoDate, y: vy, m: vm, d: vd, folder: `${vd}_${vm}_${vy}` })
+      }
+    }
+
+    const candidates = [...candMap.values()].sort((a, b) => b.iso.localeCompare(a.iso)).slice(0, 7)
+
+    const checks = await Promise.all(
+      candidates.map(async (c) => {
+        const testUrl = `https://wikilalacom.blob.core.windows.net/bookpdf/Files/EXCEL/Agos_1996/${c.y}/${c.m}/${c.folder}/01.pdf`
+        try {
+          const r = await fetch(testUrl, { method: 'HEAD', headers: { 'User-Agent': UA } })
+          if (r.ok) return c
+        } catch {}
+        return null
+      }),
+    )
+
+    const hit = checks.find(Boolean)
+    if (!hit) return FALLBACK_AGOS
+
+    // Bilinen referans: 13 Kasım 2026 = 1575. Sayı (her Cuma +1)
+    const anchorMs = Date.UTC(2026, 10, 13)
+    const hitMs = Date.UTC(Number(hit.y), Number(hit.m) - 1, Number(hit.d))
+    const calcIssueNo = 1575 + Math.round((hitMs - anchorMs) / (7 * 86400000))
+    const activeIssueNo =
+      detectedIssueNo && Math.abs(detectedIssueNo - calcIssueNo) <= 1 ? detectedIssueNo : calcIssueNo
+
+    // Kapak görselini bul (önce siteden yakalanan sayı uyuyorsa, yoksa doğrudan tahmin URL'i)
+    let activeThumb = detectedThumb
+    if (!activeThumb || !activeThumb.includes(String(activeIssueNo))) {
+      const guessed = `https://static.agos.com.tr/${hit.y}/${hit.m}/agos-sayfa-1-renkli-${activeIssueNo}.jpg`
+      const ok = await fetch(guessed, { method: 'HEAD', headers: { 'User-Agent': UA } })
+        .then((r) => r.ok)
+        .catch(() => false)
+      if (ok) activeThumb = guessed
+    }
+    if (!activeThumb) activeThumb = FALLBACK_AGOS.thumb
 
     const pages = Array.from({ length: 16 }, (_, i) => {
       const p = String(i + 1).padStart(2, '0')
       return {
         page: i + 1,
-        img: `https://wikilalacom.blob.core.windows.net/bookpdf/Files/EXCEL/Agos_1996/2026/11/${folderDate}/${p}.pdf`,
+        img: `https://wikilalacom.blob.core.windows.net/bookpdf/Files/EXCEL/Agos_1996/${hit.y}/${hit.m}/${hit.folder}/${p}.pdf`,
         thumb: activeThumb,
       }
     })
@@ -2409,7 +2573,7 @@ async function fetchAgos() {
       id: `agos_${activeIssueNo}`,
       name: 'Agos',
       title: `Agos Gazetesi · Sayı ${activeIssueNo}`,
-      date: activeDate,
+      date: `${formatTurkishDate(hit.iso)} · ${activeIssueNo}. Sayı`,
       thumb: activeThumb,
       pdf: '',
       pageCount: 16,
@@ -2904,6 +3068,1192 @@ export async function fetchYozgatCamlik() {
   }
 }
 
+/** 19. Ege Telgraf gazetesinin en güncel tam sayısını (PDF + kapak) çeker. */
+export async function fetchEgeTelgraf() {
+  try {
+    const res = await fetch('https://egetelgraf.com/edergi/kategori/genel', {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const cardRe = /<a[^>]+href=["'](\/edergi\/(\d{2})(\d{2})(\d{4}))["'][^>]*>[\s\S]{0,500}?<img[^>]+src=["']([^"']+)["']/gi
+    let best = null
+    let m
+    while ((m = cardRe.exec(html)) !== null) {
+      const isoDate = `${m[4]}-${m[3]}-${m[2]}`
+      if (!best || isoDate > best.isoDate) {
+        best = { href: m[1], isoDate, thumb: m[5] }
+      }
+    }
+    if (!best) return null
+
+    const dRes = await fetch(`https://egetelgraf.com${best.href}`, { headers: { 'User-Agent': UA } })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+    const pdfM = dHtml.match(/https?:\/\/[^"'\s<>]+\.pdf/i)
+    if (!pdfM) return null
+
+    return {
+      id: `egetelgraf_${best.isoDate.replace(/-/g, '')}`,
+      name: 'Ege Telgraf',
+      title: 'Ege Telgraf',
+      date: formatTurkishDate(best.isoDate),
+      thumb: `/api/proxy-image?url=${encodeURIComponent(best.thumb)}`,
+      pdf: pdfM[0],
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchEgeTelgraf hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** 20. Hudut gazetesinin en güncel sayısını (çoklu yüksek çözünürlüklü sayfa) çeker. */
+export async function fetchHudut() {
+  try {
+    const res = await fetch('https://hudutgazetesi.com/kategori/e-gazete/', {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const linkRe = /href=["'](https:\/\/hudutgazetesi\.com\/e-gazete\/(\d{1,2})-([a-z]+)-(\d{4})-[^"']*\/)["']/gi
+    let best = null
+    let m
+    while ((m = linkRe.exec(html)) !== null) {
+      const day = String(parseInt(m[2], 10)).padStart(2, '0')
+      const monthWord = m[3].toLowerCase()
+      const monthNum = TR_MONTHS_MAP[monthWord]
+      if (!monthNum) continue
+      const isoDate = `${m[4]}-${monthNum}-${day}`
+      if (!best || isoDate > best.isoDate) {
+        best = { url: m[1], isoDate, dayNum: parseInt(m[2], 10), monthWord, year: m[4] }
+      }
+    }
+    if (!best) return null
+
+    const dRes = await fetch(best.url, { headers: { 'User-Agent': UA } })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+
+    const pageRe = new RegExp(
+      `https:\\/\\/hudutgazetesi\\.com\\/wp-content\\/uploads\\/[^"'\\s<>]*?\\b0?${best.dayNum}-${best.monthWord}-${best.year}-(\\d+)(?:-(\\d+)x(\\d+))?\\.(jpg|jpeg|png|webp)`,
+      'gi',
+    )
+    const byPage = new Map()
+    let pm
+    while ((pm = pageRe.exec(dHtml)) !== null) {
+      const pNum = parseInt(pm[1], 10)
+      const w = pm[2] ? parseInt(pm[2], 10) : 99999 // Boyut eki olmayan orijinal tam çözünürlük en öncelikli
+      if (w < 600) continue
+      const prev = byPage.get(pNum)
+      if (!prev || w > prev.w) {
+        byPage.set(pNum, { page: pNum, w, url: pm[0] })
+      }
+    }
+    if (byPage.size === 0) return null
+
+    const sorted = [...byPage.values()].sort((a, b) => a.page - b.page)
+    const pages = sorted.map((p) => ({
+      page: p.page,
+      img: `/api/proxy-image?url=${encodeURIComponent(p.url)}`,
+      thumb: `/api/proxy-image?url=${encodeURIComponent(p.url)}`,
+    }))
+
+    return {
+      id: `hudut_${best.isoDate.replace(/-/g, '')}`,
+      name: 'Hudut',
+      title: 'Hudut Gazetesi',
+      date: formatTurkishDate(best.isoDate),
+      thumb: pages[0].thumb,
+      pdf: '',
+      pageCount: pages.length,
+      pages,
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchHudut hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** 21. Edirne Yenigün gazetesinin en güncel tam sayısını (PDF + Edirne Kültür kapak) çeker. */
+export async function fetchEdirneYenigun() {
+  try {
+    const res = await fetch('https://edirneyenigun.com/e-gazete/', {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const linkRe = /href=["'](https:\/\/edirneyenigun\.com\/e-gazete\/(\d{1,2})-([a-z]+)-(\d{4})[^"']*\/)["']/gi
+    let best = null
+    let m
+    while ((m = linkRe.exec(html)) !== null) {
+      const day = String(parseInt(m[2], 10)).padStart(2, '0')
+      const monthNum = TR_MONTHS_MAP[m[3].toLowerCase()]
+      if (!monthNum) continue
+      const isoDate = `${m[4]}-${monthNum}-${day}`
+      if (!best || isoDate > best.isoDate) {
+        best = { url: m[1], isoDate }
+      }
+    }
+    if (!best) return null
+
+    const [dRes, kRes] = await Promise.all([
+      fetch(best.url, { headers: { 'User-Agent': UA } }).catch(() => null),
+      fetch('https://edirnekultur.com/detay/yenigun-gazetesi-295', { headers: { 'User-Agent': UA } }).catch(() => null),
+    ])
+    if (!dRes || !dRes.ok) return null
+    const dHtml = await dRes.text()
+    const pdfM = dHtml.match(/https?:\/\/edirneyenigun\.com\/wp-content\/uploads\/[^"'\s<>]+\.pdf/i)
+      || dHtml.match(/https?:\/\/[^"'\s<>]+\.pdf/i)
+    if (!pdfM) return null
+
+    let rawThumb = ''
+    if (kRes && kRes.ok) {
+      const kHtml = await kRes.text()
+      const twM = kHtml.match(/<meta[^>]+name=["']twitter:image["'][^>]+content=["']([^"']+)["']/i)
+        || kHtml.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)
+      if (twM) {
+        rawThumb = twM[1].replace(/([^:]\/)\/+/g, '$1')
+      } else {
+        const dosyaM = kHtml.match(/(?:https?:\/\/edirnekultur\.com\/+)?\/?dosyalar\/+[^"'\s<>]+\.(?:jpe?g|png|webp)/i)
+        if (dosyaM) {
+          const clean = dosyaM[0].replace(/^https?:\/\/edirnekultur\.com/i, '').replace(/^\/+/, '')
+          rawThumb = `https://edirnekultur.com/${clean}`
+        }
+      }
+    }
+    if (!rawThumb) {
+      const fbImg = dHtml.match(/https?:\/\/edirneyenigun\.com\/wp-content\/uploads\/[^"'\s<>]*egazete-gorseli[^"'\s<>]*\.(?:jpe?g|png|webp)/i)
+      if (fbImg) rawThumb = fbImg[0]
+    }
+
+    return {
+      id: `edirneyenigun_${best.isoDate.replace(/-/g, '')}`,
+      name: 'Edirne Yenigün',
+      title: 'Edirne Yenigün',
+      date: formatTurkishDate(best.isoDate),
+      thumb: rawThumb ? `/api/proxy-image?url=${encodeURIComponent(rawThumb)}` : '',
+      pdf: pdfM[0],
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchEdirneYenigun hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** 22. Konya Yenigün gazetesinin en güncel sayısını (PDF + kapak) çeker. */
+export async function fetchKonyaYenigun() {
+  try {
+    const res = await fetch('https://www.konyayenigun.com/egazete', {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const cardRe = /<a[^>]+href=["'](\/egazete\/konya-yenigun-gazetesi-[^"']+)["'][\s\S]{0,500}?<img[^>]+src=["']([^"']+)["'][\s\S]{0,400}?(\d{2})\.(\d{2})\.(\d{4})/gi
+    let best = null
+    let m
+    while ((m = cardRe.exec(html)) !== null) {
+      const isoDate = `${m[5]}-${m[4]}-${m[3]}`
+      if (!best || isoDate > best.isoDate) {
+        best = { href: m[1], thumb: m[2], isoDate }
+      }
+    }
+    if (!best) return null
+
+    const dRes = await fetch(`https://www.konyayenigun.com${best.href}`, { headers: { 'User-Agent': UA } })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+    const pdfM = dHtml.match(/https?:\/\/[^"'\s<>]+\.pdf/i)
+    if (!pdfM) return null
+
+    return {
+      id: `konyayenigun_${best.isoDate.replace(/-/g, '')}`,
+      name: 'Konya Yenigün',
+      title: 'Konya Yenigün',
+      date: formatTurkishDate(best.isoDate),
+      thumb: `/api/proxy-image?url=${encodeURIComponent(best.thumb)}`,
+      pdf: pdfM[0],
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchKonyaYenigun hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** 23. Şok gazetesinin en güncel tam sayısını (PDF + kapak) çeker. */
+export async function fetchSok() {
+  try {
+    const res = await fetch('https://www.sokgazetesi.com.tr/edergi', {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const linkRe = /href=["'](?:https?:\/\/www\.sokgazetesi\.com\.tr)?(\/edergi\/gazete-sok-(\d{2})(\d{2})(\d{4})[^"']*)["']/gi
+    let best = null
+    let m
+    while ((m = linkRe.exec(html)) !== null) {
+      const isoDate = `${m[4]}-${m[3]}-${m[2]}`
+      if (!best || isoDate > best.isoDate) {
+        best = { href: m[1], isoDate, ddmmyyyy: `${m[2]}${m[3]}${m[4]}` }
+      }
+    }
+    if (!best) return null
+
+    const imgRe = new RegExp(`https?:\\/\\/i\\.sokgazetesi\\.com\\.tr[^"'\\s<>]*gazete-sok-${best.ddmmyyyy}[^"'\\s<>]*\\.(?:jpg|jpeg|png|webp)`, 'i')
+    const listImg = html.match(imgRe)?.[0] || ''
+
+    const dRes = await fetch(`https://www.sokgazetesi.com.tr${best.href}`, { headers: { 'User-Agent': UA } })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+    const pdfM = dHtml.match(/https?:\/\/[^"'\s<>]+\.pdf/i)
+    if (!pdfM) return null
+
+    const rawThumb = listImg || dHtml.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)?.[1] || ''
+    return {
+      id: `sok_${best.isoDate.replace(/-/g, '')}`,
+      name: 'Şok',
+      title: 'Şok Gazetesi',
+      date: formatTurkishDate(best.isoDate),
+      thumb: rawThumb ? `/api/proxy-image?url=${encodeURIComponent(rawThumb)}` : '',
+      pdf: pdfM[0],
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchSok hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** 24. İstiklal gazetesinin en güncel tam sayısını (PDF + kapak) çeker. */
+export async function fetchIstiklal() {
+  try {
+    const res = await fetch('https://www.istiklal.com.tr/egazete/istiklal-gazetesi-1.htm', {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const linkRe = /href=["'](?:https?:\/\/www\.istiklal\.com\.tr)?(\/egazete\/istiklal-gazetesi\/(\d{1,2})-([a-zçğıöşü]+)-(\d{4})-[^"']*-(\d+)\.htm)["']/gi
+    let best = null
+    let m
+    while ((m = linkRe.exec(html)) !== null) {
+      const day = String(m[2]).padStart(2, '0')
+      const month = TR_MONTHS_MAP[m[3].toLowerCase()]
+      if (!month) continue
+      const isoDate = `${m[4]}-${month}-${day}`
+      const idNum = parseInt(m[5], 10) || 0
+      if (!best || isoDate > best.isoDate || (isoDate === best.isoDate && idNum > best.idNum)) {
+        best = { href: m[1], isoDate, idStr: m[5], idNum }
+      }
+    }
+    if (!best) return null
+
+    let pdfUrl = `https://cdn.istiklal.com.tr/gazette/${best.idStr}/${best.idStr}.pdf`
+    let rawThumb = `https://cdn.istiklal.com.tr/gazette/${best.idStr}/1.jpg`
+    const dRes = await fetch(`https://www.istiklal.com.tr${best.href}`, { headers: { 'User-Agent': UA } }).catch(() => null)
+    if (dRes && dRes.ok) {
+      const dHtml = await dRes.text()
+      const pdfM = dHtml.match(/https?:\/\/cdn\.istiklal\.com\.tr\/gazette\/\d+\/\d+\.pdf/i)
+      const imgM = dHtml.match(/https?:\/\/cdn\.istiklal\.com\.tr\/gazette\/\d+\/1\.jpg/i)
+      if (pdfM) pdfUrl = pdfM[0]
+      if (imgM) rawThumb = imgM[0]
+    }
+
+    return {
+      id: `istiklal_${best.idStr}`,
+      name: 'İstiklal',
+      title: 'İstiklal Gazetesi',
+      date: formatTurkishDate(best.isoDate),
+      thumb: `/api/proxy-image?url=${encodeURIComponent(rawThumb)}`,
+      pdf: pdfUrl,
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchIstiklal hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** 25. Damga gazetesinin en güncel tam sayısını (PDF + kapak) çeker. */
+export async function fetchDamga() {
+  try {
+    const res = await fetch('https://www.damgagazetesi.com/e-gazeteler', {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const linkRe = /href=["'](https?:\/\/www\.damgagazetesi\.com\/e-gazete\/(\d+)\/([^"']+))["'][\s\S]{0,600}?<img[^>]+src=["']([^"']+\/uploads\/enews\/[^"']+)["']/gi
+    let best = null
+    let m
+    while ((m = linkRe.exec(html)) !== null) {
+      const idNum = parseInt(m[2], 10) || 0
+      if (!best || idNum > best.idNum) {
+        best = { url: m[1], idNum, slug: m[3], thumb: m[4] }
+      }
+    }
+    if (!best) return null
+
+    const dRes = await fetch(best.url, { headers: { 'User-Agent': UA } })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+    const pdfM = dHtml.match(/https?:\/\/www\.damgagazetesi\.com\/uploads\/[^"'\s<>]+\.pdf/i)
+      || dHtml.match(/https?:\/\/[^"'\s<>]+\.pdf/i)
+    if (!pdfM) return null
+
+    const trDate = getTurkeyDate(0)
+    let isoDate = trDate.iso
+    const dm = best.slug.match(/(\d{1,2})-([a-zçğıöşü]+)/i)
+    if (dm && TR_MONTHS_MAP[dm[2].toLowerCase()]) {
+      const mo = TR_MONTHS_MAP[dm[2].toLowerCase()]
+      const dy = String(dm[1]).padStart(2, '0')
+      const yr = Number(mo) > Number(trDate.m) + 1 ? trDate.y - 1 : trDate.y
+      isoDate = `${yr}-${mo}-${dy}`
+    }
+
+    return {
+      id: `damga_${best.idNum}`,
+      name: 'Damga',
+      title: 'Damga Gazetesi',
+      date: formatTurkishDate(isoDate),
+      thumb: `/api/proxy-image?url=${encodeURIComponent(best.thumb)}`,
+      pdf: pdfM[0],
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchDamga hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** 26. 5 Ocak (Adana) gazetesinin en güncel tam sayısını (PDF + kapak) çeker. */
+export async function fetch5Ocak() {
+  try {
+    const res = await fetch('https://www.5ocakgazetesi.com/edergi', {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const linkRe = /href=["'](?:https?:\/\/www\.5ocakgazetesi\.com)?(\/edergi\/(\d{1,2})-([a-zçğıöşü]+)-(\d{4})[^"']*)["']/gi
+    let best = null
+    let m
+    while ((m = linkRe.exec(html)) !== null) {
+      const day = String(parseInt(m[2], 10)).padStart(2, '0')
+      const month = TR_MONTHS_MAP[m[3].toLowerCase()]
+      if (!month) continue
+      const isoDate = `${m[4]}-${month}-${day}`
+      if (!best || isoDate > best.isoDate) {
+        best = { href: m[1], isoDate }
+      }
+    }
+    if (!best) return null
+
+    const dRes = await fetch(`https://www.5ocakgazetesi.com${best.href}`, { headers: { 'User-Agent': UA } })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+    const pdfM = dHtml.match(/https?:\/\/[^"'\s<>]+\.pdf/i)
+    if (!pdfM) return null
+
+    const imgMatch =
+      dHtml.match(/https?:\/\/5ocakgazetesicom\.teimg\.com\/(?:resize\/\d+x\d+\/)?5ocakgazetesi-com\/uploads\/[^"'\s<>]*egazete[^"'\s<>]*\.(?:jpg|jpeg|png|webp)/i) ||
+      html.match(/https?:\/\/5ocakgazetesicom\.teimg\.com\/(?:resize\/\d+x\d+\/)?5ocakgazetesi-com\/uploads\/[^"'\s<>]*egazete[^"'\s<>]*\.(?:jpg|jpeg|png|webp)/i)
+    const rawThumb = imgMatch ? imgMatch[0].replace(/\/resize\/\d+x\d+\//, '/') : ''
+
+    return {
+      id: `5ocak_${best.isoDate.replace(/-/g, '')}`,
+      name: '5 Ocak',
+      title: '5 Ocak Gazetesi',
+      date: formatTurkishDate(best.isoDate),
+      thumb: rawThumb ? `/api/proxy-image?url=${encodeURIComponent(rawThumb)}` : '',
+      pdf: pdfM[0],
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetch5Ocak hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** 27. Antalya Ekspres gazetesinin en güncel tam sayısını (PDF + kapak) çeker. */
+export async function fetchAntalyaEkspres() {
+  try {
+    const res = await fetch('https://www.antalyaekspres.com.tr/egazete', {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const linkRe = /href=["'](?:https?:\/\/www\.antalyaekspres\.com\.tr)?(\/egazete\/(\d{1,2})-([a-zçğıöşü]+)-(\d{4})[^"']*)["']/gi
+    let best = null
+    let m
+    while ((m = linkRe.exec(html)) !== null) {
+      const day = String(parseInt(m[2], 10)).padStart(2, '0')
+      const month = TR_MONTHS_MAP[m[3].toLowerCase()]
+      if (!month) continue
+      const isoDate = `${m[4]}-${month}-${day}`
+      if (!best || isoDate > best.isoDate) {
+        best = { href: m[1], isoDate }
+      }
+    }
+    if (!best) return null
+
+    const dRes = await fetch(`https://www.antalyaekspres.com.tr${best.href}`, { headers: { 'User-Agent': UA } })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+    const pdfM = dHtml.match(/https?:\/\/[^"'\s<>]+\.pdf/i)
+    if (!pdfM) return null
+
+    const issueYear = best.isoDate.slice(0, 4)
+    const cardEscaped = best.href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const cardImg = html.match(new RegExp(`href=["'](?:https?:\\/\\/www\\.antalyaekspres\\.com\\.tr)?${cardEscaped}["'][\\s\\S]{0,600}?<img[^>]+src=["']([^"']+\\/uploads\\/${issueYear}\\/[^"']+)["']`, 'i'))?.[1] || ''
+    const detailImg = dHtml.match(new RegExp(`https?:\\/\\/antalyaeksprescomtr\\.teimg\\.com\\/(?:resize\\/\\d+x\\d+\\/)?antalyaekspres-com-tr\\/uploads\\/${issueYear}\\/[^"'\\s<>]+\\.(?:jpg|jpeg|png|webp)`, 'i'))?.[0] || ''
+    const chosenImg = detailImg || cardImg
+    const rawThumb = chosenImg ? chosenImg.replace(/\/resize\/\d+x\d+\//, '/') : ''
+
+    return {
+      id: `antalyaekspres_${best.isoDate.replace(/-/g, '')}`,
+      name: 'Antalya Ekspres',
+      title: 'Antalya Ekspres',
+      date: formatTurkishDate(best.isoDate),
+      thumb: rawThumb ? `/api/proxy-image?url=${encodeURIComponent(rawThumb)}` : '',
+      pdf: pdfM[0],
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchAntalyaEkspres hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** 28. Körfez Star gazetesinin en güncel sayısını (çoklu yüksek çözünürlüklü sayfa) çeker. */
+export async function fetchKorfezStar() {
+  try {
+    const res = await fetch('https://korfezstar.com/altkategori-gazetemiz-5', {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const linkRe = /href=["'](?:https?:\/\/korfezstar\.com\/)?(fotograflar-(\d{2})(\d{2})(\d{4})-tarihli-gazetemiz-(\d+)-0)["']/gi
+    let best = null
+    let m
+    while ((m = linkRe.exec(html)) !== null) {
+      const isoDate = `${m[4]}-${m[3]}-${m[2]}`
+      const idNum = parseInt(m[5], 10) || 0
+      if (!best || isoDate > best.isoDate || (isoDate === best.isoDate && idNum > best.idNum)) {
+        best = { href: m[1], isoDate, idNum }
+      }
+    }
+    if (!best) return null
+
+    const pages = []
+    const seen = new Set()
+    let curHref = best.href
+    for (let p = 1; p <= 16 && curHref && !seen.has(curHref); p++) {
+      seen.add(curHref)
+      const pRes = await fetch(`https://korfezstar.com/${curHref}`, { headers: { 'User-Agent': UA } })
+      if (!pRes.ok) break
+      const pHtml = await pRes.text()
+      const imgM = pHtml.match(/width=auto&height=auto&cropratio=auto:auto&image=\/\/(uploads\/[^"'&]+)/i)
+      if (!imgM) break
+      const fullImg = `https://korfezstar.com/${imgM[1]}`
+      pages.push({
+        page: p,
+        img: `/api/proxy-image?url=${encodeURIComponent(fullImg)}`,
+        thumb: `/api/proxy-image?url=${encodeURIComponent(fullImg)}`,
+      })
+      const nextM = pHtml.match(/<a\s+href=["'](fotograf-[^"']+)["']>\s*<img\s+src=["']image\.php/i)
+      const nextHref = nextM?.[1] || ''
+      if (!nextHref || /-1-0$/.test(nextHref)) break
+      curHref = nextHref
+    }
+    if (pages.length === 0) return null
+
+    return {
+      id: `korfezstar_${best.isoDate.replace(/-/g, '')}`,
+      name: 'Körfez Star',
+      title: 'Körfez Star Gazetesi',
+      date: formatTurkishDate(best.isoDate),
+      thumb: pages[0].thumb,
+      pdf: '',
+      pageCount: pages.length,
+      pages,
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchKorfezStar hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** 29. Telgraf (Gaziantep) gazetesinin en güncel sayısını (çoklu sayfa görsel) çeker. */
+export async function fetchTelgraf() {
+  const parsePages = (html) => {
+    const pages = []
+    const seen = new Set()
+    let isoDate = ''
+    const re = /<a[^>]+href=["'](https:\/\/static\.daktilo\.com\/sites\/1168\/uploads\/(\d{4})\/(\d{2})\/(\d{2})\/(?!large\/)[^"']+\.(?:jpe?g|png|webp))["'][^>]*>\s*<img[^>]+src=["']([^"']+)["']/gi
+    let m
+    while ((m = re.exec(html)) !== null) {
+      const fullUrl = m[1]
+      if (seen.has(fullUrl)) continue
+      seen.add(fullUrl)
+      if (!isoDate) isoDate = `${m[2]}-${m[3]}-${m[4]}`
+      const thumbUrl = m[5] || fullUrl
+      pages.push({
+        page: pages.length + 1,
+        img: `/api/proxy-image?url=${encodeURIComponent(fullUrl)}`,
+        thumb: `/api/proxy-image?url=${encodeURIComponent(thumbUrl)}`,
+      })
+    }
+    return { isoDate, pages }
+  }
+
+  try {
+    const candidates = ['https://telgraf.net/arsiv']
+    for (let d = 0; d >= -2; d--) {
+      candidates.push(`https://telgraf.net/arsiv/${getTurkeyDate(d).iso}`)
+    }
+
+    let best = null
+    for (const url of candidates) {
+      const r = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'text/html' } }).catch(() => null)
+      if (!r || !r.ok) continue
+      const html = await r.text()
+      const parsed = parsePages(html)
+      if (parsed.pages.length >= 2 && parsed.isoDate) {
+        best = parsed
+        break
+      }
+    }
+    if (!best) return null
+
+    return {
+      id: `telgraf_${best.isoDate.replace(/-/g, '')}`,
+      name: 'Telgraf',
+      title: 'Telgraf Gazetesi',
+      date: formatTurkishDate(best.isoDate),
+      thumb: best.pages[0].thumb,
+      pdf: '',
+      pageCount: best.pages.length,
+      pages: best.pages,
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchTelgraf hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** 30. Kesin Karar (Çorum) gazetesinin en güncel tam sayısını (PDF + çerçevesiz kırpılmış kapak) çeker. */
+export async function fetchKesinKarar() {
+  try {
+    const res = await fetch('https://www.kesinkarar.com/e-gazeteler', {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const linkRe = /href=["'](?:https?:\/\/www\.kesinkarar\.com)?(\/e-gazete\/(\d+)\/(\d{2})(\d{2})(\d{4}))["'][\s\S]{0,600}?<img[^>]+src=["']([^"']+\/uploads\/enews\/[^"']+)["']/gi
+    let best = null
+    let m
+    while ((m = linkRe.exec(html)) !== null) {
+      const isoDate = `${m[5]}-${m[4]}-${m[3]}`
+      const idNum = parseInt(m[2], 10) || 0
+      if (!best || isoDate > best.isoDate || (isoDate === best.isoDate && idNum > best.idNum)) {
+        best = { href: m[1], isoDate, idNum, thumb: m[6] }
+      }
+    }
+    if (!best) return null
+
+    const dRes = await fetch(`https://www.kesinkarar.com${best.href}`, { headers: { 'User-Agent': UA } })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+    const pdfM = dHtml.match(/https?:\/\/(?:www\.)?kesinkarar\.com\/uploads\/[^"'\s<>]+\.pdf/i)
+    if (!pdfM) return null
+
+    let rawThumb = best.thumb.replace(/\/cropImages\/[^/]+\//, '/')
+    if (rawThumb.startsWith('/')) rawThumb = `https://www.kesinkarar.com${rawThumb}`
+
+    return {
+      id: `kesinkarar_${best.idNum}`,
+      name: 'Kesin Karar',
+      title: 'Kesin Karar Gazetesi',
+      date: formatTurkishDate(best.isoDate),
+      thumb: `/api/proxy-image?url=${encodeURIComponent(rawThumb)}&crop=15.6,20.1,70.7,76.6`,
+      pdf: pdfM[0],
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchKesinKarar hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** Daktilo.com altyapılı e-Gazete arşivlerinden (Öncü, Yeşil Giresun vb.) en güncel sayıyı ve doğru tarihi çeker. */
+async function fetchDaktiloArsiv({ domain, siteId, idPrefix, name, title }) {
+  const parsePages = (html) => {
+    const pages = []
+    const seen = new Set()
+    const re = new RegExp(
+      `<a[^>]+href=["'](https:\\/\\/static\\.daktilo\\.com\\/sites\\/${siteId}\\/uploads\\/\\d{4}\\/\\d{2}\\/\\d{2}\\/(?!large\\/)[^"']+\\.(?:webp|jpe?g|png))["'][^>]*>[\\s\\S]{0,300}?<img[^>]+src=["']([^"']+)["']`,
+      'gi',
+    )
+    let m
+    while ((m = re.exec(html)) !== null) {
+      const fullUrl = m[1]
+      if (seen.has(fullUrl)) continue
+      seen.add(fullUrl)
+      const thumbUrl = m[2] || fullUrl
+      pages.push({
+        page: pages.length + 1,
+        rawUrl: fullUrl,
+        img: `/api/proxy-image?url=${encodeURIComponent(fullUrl)}`,
+        thumb: `/api/proxy-image?url=${encodeURIComponent(thumbUrl)}`,
+      })
+    }
+    let titleIso = ''
+    const tm = html.match(/<title>[^<]*?(\d{1,2})\s+([a-zçğıöşü]+)\s+(\d{4})[^<]*<\/title>/i)
+    if (tm) {
+      const month = TR_MONTHS_MAP[tm[2].toLowerCase()]
+      if (month) titleIso = `${tm[3]}-${month}-${String(tm[1]).padStart(2, '0')}`
+    }
+    return {
+      pages,
+      firstRawUrl: pages[0]?.rawUrl || '',
+      titleIso,
+    }
+  }
+
+  const fetchDay = async (iso) => {
+    const r = await fetch(`https://${domain}/arsiv/${iso}`, {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+    }).catch(() => null)
+    if (!r || !r.ok) return null
+    const parsed = parsePages(await r.text())
+    return parsed.pages.length >= 2 ? { isoDate: iso, ...parsed } : null
+  }
+
+  try {
+    const tomorrow = getTurkeyDate(1).iso
+    const today = getTurkeyDate(0).iso
+    const yesterday = getTurkeyDate(-1).iso
+
+    const [pTomorrow, pToday] = await Promise.all([fetchDay(tomorrow), fetchDay(today)])
+
+    let chosen = null
+    if (pTomorrow && pToday) {
+      // Daktilo henüz basılmamış gelecek tarihler için bugünün veya dünün sayısını aynen döndürür
+      chosen = pTomorrow.firstRawUrl !== pToday.firstRawUrl ? pTomorrow : pToday
+    } else if (pTomorrow && !pToday) {
+      // Bugün baskı yoksa (örn. Pazar günü HTTP 410), yarınki URL'nin dünküyle aynı olup olmadığını kontrol et
+      const pYesterday = await fetchDay(yesterday)
+      if (pYesterday && pTomorrow.firstRawUrl === pYesterday.firstRawUrl) {
+        chosen = pYesterday
+      } else {
+        chosen = pTomorrow
+      }
+    } else if (pToday) {
+      chosen = pToday
+    } else {
+      for (const off of [-1, -2, -3, -4]) {
+        const cand = await fetchDay(getTurkeyDate(off).iso)
+        if (cand) {
+          chosen = cand
+          break
+        }
+      }
+      if (!chosen) {
+        const r = await fetch(`https://${domain}/arsiv`, {
+          headers: { 'User-Agent': UA, Accept: 'text/html' },
+        }).catch(() => null)
+        if (r && r.ok) {
+          const parsed = parsePages(await r.text())
+          if (parsed.pages.length >= 2) {
+            chosen = { isoDate: parsed.titleIso || today, ...parsed }
+          }
+        }
+      }
+    }
+
+    if (!chosen || chosen.pages.length < 2) return null
+
+    const cleanPages = chosen.pages.map(({ page, img, thumb }) => ({ page, img, thumb }))
+    return {
+      id: `${idPrefix}_${chosen.isoDate.replace(/-/g, '')}`,
+      name,
+      title,
+      date: formatTurkishDate(chosen.isoDate),
+      thumb: cleanPages[0].thumb,
+      pdf: '',
+      pageCount: cleanPages.length,
+      pages: cleanPages,
+    }
+  } catch (err) {
+    console.warn(`[gazeteler] ${name} cekilemedi:`, String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** 31. Öncü Gazetesi (Giresun) en güncel sayısını (çoklu WebP sayfa) çeker. */
+export async function fetchGiresunOncu() {
+  return await fetchDaktiloArsiv({
+    domain: 'giresunoncu.com',
+    siteId: '1370',
+    idPrefix: 'giresunoncu',
+    name: 'Öncü',
+    title: 'Öncü Gazetesi',
+  })
+}
+
+/** 32. Yeşil Giresun Gazetesi en güncel sayısını (çoklu WebP sayfa) çeker. */
+export async function fetchYesilGiresun() {
+  return await fetchDaktiloArsiv({
+    domain: 'www.yesilgiresun.com.tr',
+    siteId: '622',
+    idPrefix: 'yesilgiresun',
+    name: 'Yeşil Giresun',
+    title: 'Yeşil Giresun Gazetesi',
+  })
+}
+
+/** 33. Giresun İleri Gazetesi en güncel sayısını (çoklu WebP sayfa) çeker. */
+export async function fetchGiresunIleri() {
+  try {
+    const headers = {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      'Accept-Language': 'tr-TR,tr;q=0.9,en;q=0.8',
+      Referer: 'https://www.giresunileri.com/',
+    }
+    const res = await fetch('https://www.giresunileri.com/gazete-arsivi', { headers })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const matches = [...html.matchAll(/href=["'](https?:\/\/www\.giresunileri\.com)?(\/gazete-arsiv\/[^"']+)["']/gi)]
+    if (matches.length === 0) return null
+
+    let best = null
+    for (const m of matches) {
+      const path = m[2]
+      const dm = path.match(/(\d{1,2})-([a-zçğıöşü]+)-(\d{4})/i)
+      if (!dm) continue
+      const mo = TR_MONTHS_MAP[dm[2].toLowerCase()]
+      if (!mo) continue
+      const day = String(dm[1]).padStart(2, '0')
+      const isoDate = `${dm[3]}-${mo}-${day}`
+      const idNum = parseInt(path.split('/').pop() || '0', 10) || 0
+      if (!best || isoDate > best.isoDate || (isoDate === best.isoDate && idNum > best.idNum)) {
+        best = { path, isoDate, idNum }
+      }
+    }
+    if (!best) return null
+
+    const dRes = await fetch(`https://www.giresunileri.com${best.path}`, { headers })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+
+    const imgMatches = [...dHtml.matchAll(/https:\/\/images\.giresunileri\.com\/arsivgaleri\/\d{4}\/\d{2}\/[^\s"'<>)]+\.(?:webp|jpe?g|png)/gi)].map((x) => x[0])
+    const unique = [...new Set(imgMatches)]
+    if (unique.length < 2) return null
+
+    const pages = unique.map((u, i) => ({
+      page: i + 1,
+      img: `/api/proxy-image?url=${encodeURIComponent(u)}`,
+      thumb: `/api/proxy-image?url=${encodeURIComponent(u)}`,
+    }))
+
+    return {
+      id: `giresunileri_${best.idNum}`,
+      name: 'Giresun İleri',
+      title: 'Giresun İleri Gazetesi',
+      date: formatTurkishDate(best.isoDate),
+      thumb: pages[0].thumb,
+      pdf: '',
+      pageCount: pages.length,
+      pages,
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchGiresunIleri hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** 26. Günaydın (Adana) gazetesinin en güncel sayısını (çoklu yüksek çözünürlüklü sayfa) çeker. */
+export async function fetchGunaydinAdana() {
+  try {
+    const hdrs = {
+      'User-Agent': UA,
+      Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      'Accept-Language': 'tr-TR,tr;q=0.9,en;q=0.8',
+      Referer: 'https://www.gunaydingazetesi.com.tr/',
+    }
+    const res = await fetch('https://www.gunaydingazetesi.com.tr/gazete-arsivi', { headers: hdrs })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const matches = [...html.matchAll(/href=["'](?:https?:\/\/www\.gunaydingazetesi\.com\.tr)?(\/gazete-arsiv\/[^"']+)["']/gi)]
+    if (matches.length === 0) return null
+
+    let best = null
+    for (const m of matches) {
+      const path = m[1]
+      const dm = path.match(/(\d{1,2})-([a-zçğıöşü]+)-(\d{4})/i)
+      const idNum = parseInt(path.split('/').pop() || '0', 10) || 0
+      let isoDate = '0000-00-00'
+      if (dm) {
+        const day = String(dm[1]).padStart(2, '0')
+        const mo = TR_MONTHS_MAP[dm[2].toLowerCase()] || '01'
+        isoDate = `${dm[3]}-${mo}-${day}`
+      }
+      if (!best || isoDate > best.isoDate || (isoDate === best.isoDate && idNum > best.idNum)) {
+        best = { path, isoDate, idNum }
+      }
+    }
+    if (!best) return null
+
+    const detailUrl = `https://www.gunaydingazetesi.com.tr${best.path}`
+    const dRes = await fetch(detailUrl, { headers: hdrs })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+
+    const imgMatches = [...dHtml.matchAll(/https:\/\/images\.gunaydingazetesi\.com\.tr\/arsivgaleri\/\d{4}\/\d{2}\/[^\s"')]+\.(?:webp|jpe?g|png)/gi)].map((x) => x[0])
+    const unique = [...new Set(imgMatches)]
+    if (unique.length === 0) return null
+
+    const allNumbered = unique.every((u) => /\/\d{2}\/\d+-/.test(u))
+    if (allNumbered) {
+      unique.sort((a, b) => {
+        const na = parseInt(a.match(/\/\d{2}\/(\d+)-/)?.[1] || '0', 10)
+        const nb = parseInt(b.match(/\/\d{2}\/(\d+)-/)?.[1] || '0', 10)
+        return na - nb
+      })
+    }
+
+    const pages = unique.map((u, i) => ({
+      page: i + 1,
+      img: `/api/proxy-image?url=${encodeURIComponent(u)}`,
+      thumb: `/api/proxy-image?url=${encodeURIComponent(u)}`,
+    }))
+
+    const formattedDate = best.isoDate !== '0000-00-00' ? formatTurkishDate(best.isoDate) : 'Bugün'
+    const detailId = best.path.split('/').pop() || best.isoDate.replace(/-/g, '')
+
+    return {
+      id: `gunaydin_${detailId}`,
+      name: 'Günaydın',
+      title: 'Günaydın Gazetesi',
+      date: formattedDate,
+      thumb: pages[0].thumb,
+      pdf: '',
+      pageCount: pages.length,
+      pages,
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchGunaydinAdana hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** 27. Alanya Postası gazetesinin en güncel sayısını (PDF + kapak) çeker. */
+export async function fetchAlanyaPostasi() {
+  try {
+    const res = await fetch('https://www.alanyapostasi.com.tr/edergi/kategori/e-gazete', {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const linkRe = /href=["'](?:https?:\/\/www\.alanyapostasi\.com\.tr)?(\/edergi\/(\d{2})(\d{2})(\d{4}))["']/gi
+    let best = null
+    let m
+    while ((m = linkRe.exec(html)) !== null) {
+      const isoDate = `${m[4]}-${m[3]}-${m[2]}`
+      if (!best || isoDate > best.isoDate) {
+        best = { href: m[1], isoDate }
+      }
+    }
+    if (!best) return null
+
+    const cardRe = new RegExp(`href=["'](?:https?:\\/\\/www\\.alanyapostasi\\.com\\.tr)?${best.href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["'][\\s\\S]{0,600}?<img[^>]+src=["']([^"']+)["']`, 'i')
+    const archCover = html.match(cardRe)?.[1] || ''
+
+    const dRes = await fetch(`https://www.alanyapostasi.com.tr${best.href}`, { headers: { 'User-Agent': UA } })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+
+    const pdfM = dHtml.match(/https?:\/\/[^"'\s<>]+\.pdf/i)
+    if (!pdfM) return null
+    const coverM = dHtml.match(/https?:\/\/alanyapostasicomtr\.teimg\.com\/resize\/[^"'\s<>]+\.(?:jpe?g|png|webp)/i)
+    const cover = coverM?.[0] || archCover
+
+    return {
+      id: `alanyapostasi_${best.isoDate.replace(/-/g, '')}`,
+      name: 'Alanya Postası',
+      title: 'Alanya Postası',
+      date: formatTurkishDate(best.isoDate),
+      thumb: cover ? `/api/proxy-image?url=${encodeURIComponent(cover)}` : '',
+      pdf: pdfM[0],
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchAlanyaPostasi hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** 28. Alanya Türk gazetesinin en güncel sayısını (PDF + kapak) çeker. */
+export async function fetchAlanyaTurk() {
+  try {
+    const res = await fetch('https://www.alanyaturk.com/egazete', {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const linkRe = /href=["'](?:https?:\/\/www\.alanyaturk\.com)?(\/egazete\/(?!kategori\/)[^"']+)["']/gi
+    let best = null
+    let m
+    while ((m = linkRe.exec(html)) !== null) {
+      const href = m[1]
+      let isoDate = ''
+      const dm = href.match(/(\d{1,2})-([a-zçğıöşü]+)-(\d{4})/i)
+      if (dm && TR_MONTHS_MAP[dm[2].toLowerCase()]) {
+        isoDate = `${dm[3]}-${TR_MONTHS_MAP[dm[2].toLowerCase()]}-${String(dm[1]).padStart(2, '0')}`
+      } else {
+        const ddm = href.match(/(\d{2})(\d{2})(\d{4})/)
+        if (ddm) isoDate = `${ddm[3]}-${ddm[2]}-${ddm[1]}`
+      }
+      if (!isoDate) continue
+      if (!best || isoDate > best.isoDate) {
+        best = { href, isoDate }
+      }
+    }
+    if (!best) return null
+
+    const cardRe = new RegExp(`href=["'](?:https?:\\/\\/www\\.alanyaturk\\.com)?${best.href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["'][\\s\\S]{0,600}?<img[^>]+src=["']([^"']+)["']`, 'i')
+    const archCover = html.match(cardRe)?.[1] || ''
+
+    const dRes = await fetch(`https://www.alanyaturk.com${best.href}`, { headers: { 'User-Agent': UA } })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+
+    const pdfM = dHtml.match(/https?:\/\/[^"'\s<>]+\.pdf/i)
+    if (!pdfM) return null
+    const coverM = dHtml.match(/https?:\/\/alanyaturkcom\.teimg\.com\/resize\/[^"'\s<>]+\.(?:jpe?g|png|webp)/i)
+    const cover = coverM?.[0] || archCover
+
+    return {
+      id: `alanyaturk_${best.isoDate.replace(/-/g, '')}`,
+      name: 'Alanya Türk',
+      title: 'Alanya Türk',
+      date: formatTurkishDate(best.isoDate),
+      thumb: cover ? `/api/proxy-image?url=${encodeURIComponent(cover)}` : '',
+      pdf: pdfM[0],
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchAlanyaTurk hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** 29. Toros Gazetesi'nin en güncel sayısını (PDF + kapak) çeker. */
+export async function fetchTorosGazetesi() {
+  try {
+    const res = await fetch('https://torosgazetesi.com/egazete/index.jsp', {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const cardRe = /href=["']([^"']*egazete-detay\.jsp\?id=(\d+))["'][\s\S]{0,700}?(?:src=["']([^"']*dosyalar\/egazete\/[^"']+\.(?:jpe?g|png|webp))["'][\s\S]{0,400}?)?(\d{2})\.(\d{2})\.(\d{4})/gi
+    let best = null
+    let m
+    while ((m = cardRe.exec(html)) !== null) {
+      const idNum = parseInt(m[2], 10) || 0
+      const isoDate = `${m[6]}-${m[5]}-${m[4]}`
+      if (!best || isoDate > best.isoDate || (isoDate === best.isoDate && idNum > best.idNum)) {
+        best = { id: m[2], idNum, isoDate, archCover: m[3] || '' }
+      }
+    }
+    if (!best) return null
+
+    const dRes = await fetch(`https://torosgazetesi.com/egazete/egazete-detay.jsp?id=${best.id}`, {
+      headers: { 'User-Agent': UA },
+    })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+
+    const pdfM = dHtml.match(/(?:https?:\/\/torosgazetesi\.com\/)?dosyalar\/egazete\/[^"'\s<>#]+\.pdf/i)
+    if (!pdfM) return null
+    const pdfUrl = pdfM[0].startsWith('http') ? pdfM[0] : `https://torosgazetesi.com/${pdfM[0].replace(/^\/+/, '')}`
+
+    const coverM = dHtml.match(/(?:https?:\/\/torosgazetesi\.com\/)?dosyalar\/egazete\/[^"'\s<>]+\.(?:jpe?g|png|webp)/i)
+    let cover = coverM?.[0] || best.archCover
+    if (cover && !cover.startsWith('http')) {
+      cover = `https://torosgazetesi.com/${cover.replace(/^\/+/, '')}`
+    }
+
+    return {
+      id: `toros_${best.isoDate.replace(/-/g, '')}`,
+      name: 'Toros',
+      title: 'Toros Gazetesi',
+      date: formatTurkishDate(best.isoDate),
+      thumb: cover ? `/api/proxy-image?url=${encodeURIComponent(cover)}` : '',
+      pdf: pdfUrl,
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchTorosGazetesi hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** Teori Dergisi WordPress medya ve ürün API'sinden en güncel sayının PDF ve kapak görselini çeker. */
+export async function fetchTeoriDergisi() {
+  const toAsciiTr = (s = '') =>
+    String(s)
+      .toLowerCase()
+      .replace(/[çğıöşüâîû]/g, (c) => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i', û: 'u' })[c] || c)
+
+  const monthNamesMap = {
+    ocak: 1, subat: 2, mart: 3, nisan: 4, mayis: 5, haziran: 6,
+    temmuz: 7, agustos: 8, eylul: 9, ekim: 10, kasim: 11, aralik: 12,
+  }
+
+  const parseIssueMeta = (text = '', fallbackDate = '') => {
+    const t = toAsciiTr(text)
+    const ym = t.match(/(19|20)\d{2}/)
+    let year = ym ? parseInt(ym[0], 10) : 0
+    let month = 0
+    for (const [k, v] of Object.entries(monthNamesMap)) {
+      if (new RegExp(`(?:^|[^a-z])${k}(?:[^a-z]|$)`).test(t)) {
+        month = v
+        break
+      }
+    }
+    if (!year && fallbackDate.length >= 7) year = parseInt(fallbackDate.slice(0, 4), 10) || 0
+    if (!month && fallbackDate.length >= 7) month = parseInt(fallbackDate.slice(5, 7), 10) || 0
+
+    const nm = t.match(/(?:^|[^0-9])(\d{3})(?:[^0-9]|$)/)
+    let no = nm ? parseInt(nm[1], 10) : 0
+    if (!no && year && month) {
+      // Referans sayı: 442 = Kasım 2026
+      no = 442 + (year - 2026) * 12 + (month - 11)
+    }
+    return { no, year, month }
+  }
+
+  try {
+    const res = await fetch(
+      'https://teoridergisi.com/wp-json/wp/v2/media?per_page=30&mime_type=application/pdf&_fields=id,source_url,title,date,post,media_details&page=1',
+      { headers: { 'User-Agent': UA, Accept: 'application/json' } },
+    )
+    if (!res.ok) return []
+    const list = await res.json()
+    if (!Array.isArray(list) || list.length === 0) return []
+
+    const groups = new Map()
+    for (const x of list) {
+      const url = x?.source_url || ''
+      if (!/\.pdf$/i.test(url)) continue
+      const fn = url.split('/').pop() || ''
+      const base = fn.replace(/\.pdf$/i, '')
+      const titleText = String(x?.title?.rendered || '').replace(/&#8211;/g, '-').replace(/&#8217;/g, "'").replace(/&amp;/g, '&')
+
+      let meta = parseIssueMeta(base, x?.date || '')
+      if (!meta.no && titleText) meta = parseIssueMeta(titleText, x?.date || '')
+      if (!meta.no || meta.no < 100) continue
+
+      const key = `${meta.no}|${meta.year}|${meta.month}`
+      const entry = {
+        no: meta.no,
+        year: meta.year,
+        month: meta.month,
+        size: Number(x?.media_details?.filesize || 0),
+        url,
+        post: Number(x?.post || 0),
+        isKapak: /(^|[/_-])kapak/i.test(url),
+      }
+      if (!groups.has(key)) groups.set(key, [])
+      groups.get(key).push(entry)
+    }
+
+    if (groups.size === 0) return []
+
+    const bestPerGroup = []
+    for (const arr of groups.values()) {
+      const nonKapak = arr.filter((it) => !it.isKapak)
+      const pool = nonKapak.length ? nonKapak : arr
+      pool.sort((a, b) => b.size - a.size)
+      bestPerGroup.push(pool[0])
+    }
+
+    bestPerGroup.sort((a, b) => (b.no - a.no) || ((b.year * 12 + b.month) - (a.year * 12 + a.month)) || (b.size - a.size))
+    const best = bestPerGroup[0]
+    if (!best?.url) return []
+
+    let rawCover = ''
+    if (best.post) {
+      try {
+        const pRes = await fetch(`https://teoridergisi.com/wp-json/wp/v2/product/${best.post}?_embed=1`, {
+          headers: { 'User-Agent': UA, Accept: 'application/json' },
+        })
+        if (pRes.ok) {
+          const prod = await pRes.json()
+          const fm = prod?._embedded?.['wp:featuredmedia']?.[0]
+          rawCover =
+            fm?.media_details?.sizes?.large?.source_url ||
+            fm?.media_details?.sizes?.medium_large?.source_url ||
+            fm?.source_url ||
+            ''
+        }
+      } catch {}
+    }
+
+    if (!rawCover) {
+      try {
+        const listRes = await fetch('https://teoridergisi.com/wp-json/wp/v2/product?per_page=8&_embed=1', {
+          headers: { 'User-Agent': UA, Accept: 'application/json' },
+        })
+        if (listRes.ok) {
+          const prods = await listRes.json()
+          const ymPrefix = best.year && best.month ? `${best.year}-${String(best.month).padStart(2, '0')}` : ''
+          const matchProd = (Array.isArray(prods) ? prods : []).find((pr) => {
+            if (ymPrefix && !String(pr?.date || '').startsWith(ymPrefix)) return false
+            const fm = pr?._embedded?.['wp:featuredmedia']?.[0]
+            const w = fm?.media_details?.width || 0
+            const h = fm?.media_details?.height || 0
+            return fm?.source_url && h > w
+          })
+          const fm = matchProd?._embedded?.['wp:featuredmedia']?.[0]
+          rawCover =
+            fm?.media_details?.sizes?.large?.source_url ||
+            fm?.media_details?.sizes?.medium_large?.source_url ||
+            fm?.source_url ||
+            ''
+        }
+      } catch {}
+    }
+
+    if (!rawCover) return []
+
+    const monthName = best.month >= 1 && best.month <= 12 ? TR_MONTHS[best.month - 1] : ''
+    const dateLabel = monthName && best.year
+      ? `${monthName} ${best.year} · ${best.no}. Sayı`
+      : `${best.no}. Sayı`
+
+    return [
+      {
+        id: `teori_${best.no}`,
+        name: 'Teori Dergisi',
+        title: `Teori Dergisi - Sayı ${best.no}`,
+        date: dateLabel,
+        thumb: `/api/proxy-image?url=${encodeURIComponent(rawCover)}`,
+        pdf: best.url,
+      },
+    ]
+  } catch (err) {
+    console.warn('[dergiler] fetchTeoriDergisi hatasi:', String(err?.message ?? err).slice(0, 100))
+    return []
+  }
+}
+
 /** egitim.store/gazeteler/ arşivindeki manuel yüklenen dergilerin en güncel sayılarını otomatik tarar. */
 export async function fetchEgitimStoreDergiler() {
   try {
@@ -2995,6 +4345,1292 @@ export async function fetchEgitimStoreDergiler() {
 }
 
 
+/** 34. Afyon Şehir Gazetesi en güncel sayısını (çoklu yüksek çözünürlüklü JPEG sayfa) çeker. */
+export async function fetchAfyonSehir() {
+  try {
+    const res = await fetch('https://afyonsehir.com/yayinlar/afyon-sehir-gazetesi/', {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const linkRe = /href=["'](?:https?:\/\/afyonsehir\.com)?(\/yayin\/([^"'/?#]+)\/?)["']/gi
+    let best = null
+    let m
+    while ((m = linkRe.exec(html)) !== null) {
+      const slug = m[2].toLowerCase()
+      if (!slug.includes('afyon')) continue
+      const dm = slug.match(/(\d{1,2})-([a-zçğıöşü]+)-(20\d{2})/)
+      if (!dm) continue
+      const mo = TR_MONTHS_MAP[dm[2]]
+      if (!mo) continue
+      const isoDate = `${dm[3]}-${mo}-${String(parseInt(dm[1], 10)).padStart(2, '0')}`
+      if (!best || isoDate > best.isoDate) {
+        best = { href: m[1], isoDate }
+      }
+    }
+    if (!best) return null
+
+    const dRes = await fetch(`https://afyonsehir.com${best.href}`, {
+      headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://afyonsehir.com/' },
+    })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+
+    const imgMatches = [...dHtml.matchAll(/https?:\/\/afyonsehir\.com\/wp-content\/uploads\/\d{4}\/\d{2}\/[^"'\s<>]+\.(?:jpe?g|png|webp)/gi)].map((x) => x[0])
+    const unique = [...new Set(imgMatches)].filter((u) => {
+      const low = u.toLowerCase()
+      if (/-\d+x\d+\.(?:jpe?g|png|webp)$/.test(low)) return false
+      if (low.includes('cropped-') || low.includes('logo') || low.includes('favicon') || low.includes('simge')) return false
+      return true
+    })
+    if (unique.length === 0) return null
+
+    unique.sort((a, b) => {
+      const pa = parseInt((a.match(/_page-(\d+)/i) || [])[1] || '0', 10)
+      const pb = parseInt((b.match(/_page-(\d+)/i) || [])[1] || '0', 10)
+      if (pa && pb && pa !== pb) return pa - pb
+      return 0
+    })
+
+    const pages = unique.map((u, i) => ({
+      page: i + 1,
+      img: `/api/proxy-image?url=${encodeURIComponent(u)}`,
+      thumb: `/api/proxy-image?url=${encodeURIComponent(u)}`,
+    }))
+
+    return {
+      id: `afyonsehir_${best.isoDate.replace(/-/g, '')}`,
+      name: 'Afyon Şehir',
+      title: 'Afyon Şehir Gazetesi',
+      date: formatTurkishDate(best.isoDate),
+      thumb: pages[0].thumb,
+      pdf: '',
+      pageCount: pages.length,
+      pages,
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchAfyonSehir hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** 35. Aksaray Egemen Gazetesi en güncel tam sayısını (PDF) çeker. */
+export async function fetchAksarayEgemen() {
+  try {
+    const res = await fetch('https://www.aksarayegemen.com.tr/e-gazeteler', {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const linkRe = /href=["'](?:https?:\/\/www\.aksarayegemen\.com\.tr)?(\/e-gazete\/(\d+)\/([^"'?#]+))["']/gi
+    let best = null
+    let m
+    while ((m = linkRe.exec(html)) !== null) {
+      const idNum = parseInt(m[2], 10) || 0
+      if (!best || idNum > best.idNum) {
+        best = { href: m[1], idNum, slug: m[3].toLowerCase() }
+      }
+    }
+    if (!best) return null
+
+    const dRes = await fetch(`https://www.aksarayegemen.com.tr${best.href}`, {
+      headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://www.aksarayegemen.com.tr/e-gazeteler' },
+    })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+
+    const pdfM = dHtml.match(/https?:\/\/(?:www\.)?aksarayegemen\.com\.tr\/uploads\/[^"'\s<>]+\.pdf/i)
+    if (!pdfM) return null
+
+    const covM = dHtml.match(/https?:\/\/(?:www\.)?aksarayegemen\.com\.tr\/uploads\/enews\/[^"'\s<>]+\.(?:jpe?g|png|webp)/i)
+    const rawThumb = covM ? covM[0].replace(/\/cropImages\/[^/]+\//, '/') : ''
+
+    const trNow = getTurkeyDate(0)
+    let year = trNow.y
+    const tsM = pdfM[0].match(/\/uploads\/(\d{10})-/)
+    if (tsM) {
+      const dObj = new Date(parseInt(tsM[1], 10) * 1000)
+      if (!Number.isNaN(dObj.getTime()) && dObj.getUTCFullYear() >= 2020) {
+        year = dObj.getUTCFullYear()
+      }
+    }
+    let isoDate = trNow.iso
+    const dm = best.slug.match(/(\d{1,2})-([a-zçğıöşü]+)/)
+    if (dm && TR_MONTHS_MAP[dm[2]]) {
+      const mo = TR_MONTHS_MAP[dm[2]]
+      if (Number(mo) > Number(trNow.m) + 1 && !tsM) {
+        year = year - 1
+      }
+      isoDate = `${year}-${mo}-${String(parseInt(dm[1], 10)).padStart(2, '0')}`
+    }
+
+    return {
+      id: `aksarayegemen_${best.idNum}`,
+      name: 'Aksaray Egemen',
+      title: 'Aksaray Egemen Gazetesi',
+      date: formatTurkishDate(isoDate),
+      thumb: rawThumb ? `/api/proxy-image?url=${encodeURIComponent(rawThumb)}` : '',
+      pdf: pdfM[0],
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchAksarayEgemen hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** 36. Körfez Gazetesi (Antalya) en güncel tam sayısını (PDF) çeker. */
+export async function fetchAntalyaKorfez() {
+  try {
+    const res = await fetch('https://www.antalyakorfez.com/egazete', {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const linkRe = /href=["'](?:https?:\/\/www\.antalyakorfez\.com)?(\/egazete\/(\d{1,2})-([a-zçğıöşü]+)-(\d{4})[^"']*)["']/gi
+    let best = null
+    let m
+    while ((m = linkRe.exec(html)) !== null) {
+      const day = String(parseInt(m[2], 10)).padStart(2, '0')
+      const month = TR_MONTHS_MAP[m[3].toLowerCase()]
+      if (!month) continue
+      const isoDate = `${m[4]}-${month}-${day}`
+      if (!best || isoDate > best.isoDate) {
+        best = { href: m[1], isoDate }
+      }
+    }
+    if (!best) return null
+
+    const dRes = await fetch(`https://www.antalyakorfez.com${best.href}`, {
+      headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://www.antalyakorfez.com/egazete' },
+    })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+
+    const pdfM = dHtml.match(/https?:\/\/[^"'\s<>]+\.pdf/i)
+    if (!pdfM) return null
+
+    const issueYear = best.isoDate.slice(0, 4)
+    const detailImg = dHtml.match(new RegExp(`https?:\\/\\/antalyakorfezcom\\.teimg\\.com\\/(?:resize\\/\\d+x\\d+\\/)?antalyakorfez-com\\/uploads\\/${issueYear}\\/[^"'\\s<>]+\\.(?:jpe?g|png|webp)`, 'i'))?.[0]
+      || dHtml.match(/https?:\/\/antalyakorfezcom\.teimg\.com\/(?:resize\/\d+x\d+\/)?antalyakorfez-com\/uploads\/20\d{2}\/[^"'\s<>]+\.(?:jpe?g|png|webp)/i)?.[0]
+      || ''
+    const rawThumb = detailImg ? detailImg.replace(/\/resize\/\d+x\d+\//, '/') : ''
+
+    return {
+      id: `antalyakorfez_${best.isoDate.replace(/-/g, '')}`,
+      name: 'Körfez Gazetesi',
+      title: 'Körfez Gazetesi',
+      date: formatTurkishDate(best.isoDate),
+      thumb: rawThumb ? `/api/proxy-image?url=${encodeURIComponent(rawThumb)}` : '',
+      pdf: pdfM[0],
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchAntalyaKorfez hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** 37. Lider Gazetesi en güncel sayısını (çoklu yüksek çözünürlüklü sayfa) çeker. */
+export async function fetchLiderGazete() {
+  try {
+    const res = await fetch('https://www.lidergazete.com/egazete', {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const linkRe = /href=["'](?:https?:\/\/www\.lidergazete\.com)?(\/egazete\/(\d+))["']/gi
+    let best = null
+    let m
+    while ((m = linkRe.exec(html)) !== null) {
+      const idNum = parseInt(m[2], 10) || 0
+      if (!best || idNum > best.idNum) {
+        best = { href: m[1], idNum }
+      }
+    }
+    if (!best) return null
+
+    const dRes = await fetch(`https://www.lidergazete.com${best.href}`, {
+      headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://www.lidergazete.com/egazete' },
+    })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+
+    const arrM = dHtml.match(/const\s+newsImages\s*=\s*(\[[\s\S]*?\])\s*;/)
+    if (!arrM) return null
+    const newsImages = JSON.parse(arrM[1])
+    if (!Array.isArray(newsImages) || newsImages.length === 0) return null
+
+    newsImages.sort((a, b) => (Number(a.sortby || 0) - Number(b.sortby || 0)) || (Number(a.id || 0) - Number(b.id || 0)))
+
+    const pages = newsImages
+      .filter((it) => it && it.images)
+      .map((it, i) => {
+        const cleanFile = String(it.images).replace(/^\/+/, '')
+        const u = cleanFile.startsWith('http') ? cleanFile : `https://www.lidergazete.com/uploads/${cleanFile}`
+        return {
+          page: i + 1,
+          img: `/api/proxy-image?url=${encodeURIComponent(u)}`,
+          thumb: `/api/proxy-image?url=${encodeURIComponent(u)}`,
+        }
+      })
+    if (pages.length === 0) return null
+
+    let isoDate = ''
+    const firstImg = String(newsImages[0]?.images || '')
+    const imgIsoM = firstImg.match(/(20\d{2}-\d{2}-\d{2})/)
+    if (imgIsoM) {
+      isoDate = imgIsoM[1]
+    } else {
+      const tm = String(newsImages[0]?.title || '').toLowerCase().match(/(\d{1,2})\s+([a-zçğıöşü]+)\s+(20\d{2})/)
+      if (tm && TR_MONTHS_MAP[tm[2]]) {
+        isoDate = `${tm[3]}-${TR_MONTHS_MAP[tm[2]]}-${String(parseInt(tm[1], 10)).padStart(2, '0')}`
+      }
+    }
+    if (!isoDate) isoDate = getTurkeyDate(0).iso
+
+    return {
+      id: `lidergazete_${best.idNum}`,
+      name: 'Lider Gazetesi',
+      title: 'Lider Gazetesi',
+      date: formatTurkishDate(isoDate),
+      thumb: pages[0].thumb,
+      pdf: '',
+      pageCount: pages.length,
+      pages,
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchLiderGazete hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** 38. Batman Gazetesi en güncel sayısını (çoklu WebP sayfa) çeker. */
+export async function fetchBatmanGazetesi() {
+  try {
+    const res = await fetch('https://www.batmangazetesi.com.tr/egazete', {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const linkRe = /href=["'](?:https?:\/\/www\.batmangazetesi\.com\.tr)?(\/(?:egazete|galeri)\/(\d{1,2})-([a-zçğıöşü]+)-(\d{4})-[^"']*?-(\d+)\.html)["']/gi
+    let best = null
+    let m
+    while ((m = linkRe.exec(html)) !== null) {
+      const day = String(parseInt(m[2], 10)).padStart(2, '0')
+      const month = TR_MONTHS_MAP[m[3].toLowerCase()]
+      if (!month) continue
+      const isoDate = `${m[4]}-${month}-${day}`
+      const galleryId = parseInt(m[5], 10) || 0
+      if (!best || isoDate > best.isoDate || (isoDate === best.isoDate && galleryId > best.galleryId)) {
+        best = { href: m[1], isoDate, galleryId }
+      }
+    }
+    if (!best) return null
+
+    const dRes = await fetch(`https://www.batmangazetesi.com.tr${best.href}`, {
+      headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://www.batmangazetesi.com.tr/egazete' },
+    })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+
+    const re = new RegExp(
+      `https://batmangazetesi-com-tr\\.cdn\\.newsdata\\.com\\.tr/files/uploads/gallery/default/${best.galleryId}-[^"'\\s<>]+\\.(?:webp|jpe?g|png)`,
+      'gi',
+    )
+    const unique = [...new Set([...dHtml.matchAll(re)].map((x) => x[0]))]
+    if (unique.length === 0) return null
+
+    unique.sort((a, b) => {
+      const pa = parseInt((a.match(new RegExp(`/${best.galleryId}-(\\d+)-`)) || [])[1] || '0', 10)
+      const pb = parseInt((b.match(new RegExp(`/${best.galleryId}-(\\d+)-`)) || [])[1] || '0', 10)
+      if (pa && pb && pa !== pb) return pa - pb
+      return 0
+    })
+
+    const pages = unique.map((u, i) => ({
+      page: i + 1,
+      img: `/api/proxy-image?url=${encodeURIComponent(u)}`,
+      thumb: `/api/proxy-image?url=${encodeURIComponent(u)}`,
+    }))
+
+    return {
+      id: `batmangazetesi_${best.galleryId}`,
+      name: 'Batman Gazetesi',
+      title: 'Batman Gazetesi',
+      date: formatTurkishDate(best.isoDate),
+      thumb: pages[0].thumb,
+      pdf: '',
+      pageCount: pages.length,
+      pages,
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchBatmanGazetesi hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** 39. Pusula Gazetesi (Batman) en güncel tam sayısını (PDF) çeker. */
+export async function fetchBatmanPusula() {
+  try {
+    const res = await fetch('https://www.batmanpusula.com/e-gazete', {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const linkRe = /href=["'](?:https?:\/\/www\.batmanpusula\.com)?(\/e-gazete\/(\d{1,2})-([a-zçğıöşü]+)-(\d{4})[^"']*)["']/gi
+    let best = null
+    let m
+    while ((m = linkRe.exec(html)) !== null) {
+      const day = String(parseInt(m[2], 10)).padStart(2, '0')
+      const month = TR_MONTHS_MAP[m[3].toLowerCase()]
+      if (!month) continue
+      const isoDate = `${m[4]}-${month}-${day}`
+      if (!best || isoDate > best.isoDate) {
+        best = { href: m[1], isoDate }
+      }
+    }
+    if (!best) return null
+
+    const dRes = await fetch(`https://www.batmanpusula.com${best.href}`, {
+      headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://www.batmanpusula.com/e-gazete' },
+    })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+
+    const pdfM = dHtml.match(/https?:\/\/[^"'\s<>]+\.pdf/i)
+    if (!pdfM) return null
+
+    const issueYear = best.isoDate.slice(0, 4)
+    const detailImg = dHtml.match(new RegExp(`https?:\\/\\/batmanpusulacom\\.teimg\\.com\\/(?:resize\\/\\d+x\\d+\\/)?batmanpusula-com\\/uploads\\/${issueYear}\\/[^"'\\s<>]+\\.(?:jpe?g|png|webp)`, 'i'))?.[0]
+      || dHtml.match(/https?:\/\/batmanpusulacom\.teimg\.com\/(?:resize\/\d+x\d+\/)?batmanpusula-com\/uploads\/20\d{2}\/[^"'\s<>]+\.(?:jpe?g|png|webp)/i)?.[0]
+      || ''
+    const rawThumb = detailImg ? detailImg.replace(/\/resize\/\d+x\d+\//, '/') : ''
+
+    return {
+      id: `batmanpusula_${best.isoDate.replace(/-/g, '')}`,
+      name: 'Pusula Gazetesi',
+      title: 'Pusula Gazetesi',
+      date: formatTurkishDate(best.isoDate),
+      thumb: rawThumb ? `/api/proxy-image?url=${encodeURIComponent(rawThumb)}` : '',
+      pdf: pdfM[0],
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchBatmanPusula hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** e-Dergi 1: Aynen Dergi (aynendergi.com) en güncel sayısını (kapak + PDF) çeker. */
+export async function fetchAynenDergi() {
+  try {
+    const res = await fetch('https://aynendergi.com/', {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const thumbMap = new Map()
+    const thumbRe = /<_?div[^>]+class=["'][^"']*_df_thumb[^"']*["'][^>]*\bid=["'](df_\d+)["'][^>]*\bthumb=["']([^"']+)["'][^>]*>([^<]*)</gi
+    let tm
+    while ((tm = thumbRe.exec(html)) !== null) {
+      thumbMap.set(tm[1], { thumb: tm[2], label: tm[3].trim() })
+    }
+
+    const optRe = /window\.option_(df_\d+)\s*=\s*(\{[\s\S]*?\});/gi
+    let best = null
+    let om
+    while ((om = optRe.exec(html)) !== null) {
+      const dfId = om[1]
+      const srcM = om[2].match(/"source"\s*:\s*"([^"]+\.pdf)"/i)
+      if (!srcM) continue
+      const pdfUrl = srcM[1].replace(/\\\//g, '/')
+      const numM = pdfUrl.match(/Sayi-(\d+)/i) || (thumbMap.get(dfId)?.label || '').match(/(\d+)\s*\.?\s*Sayı/i)
+      const issueNum = numM ? parseInt(numM[1], 10) : 0
+      if (!best || issueNum > best.issueNum) {
+        const meta = thumbMap.get(dfId)
+        best = {
+          dfId,
+          issueNum,
+          pdfUrl,
+          thumb: meta?.thumb || '',
+          label: meta?.label || (issueNum ? `${issueNum}. Sayı` : 'Güncel'),
+        }
+      }
+    }
+    if (!best) return null
+
+    return {
+      id: `aynen_dergi_${best.issueNum || 'latest'}`,
+      name: 'Aynen Dergi',
+      title: 'Aynen Dergi',
+      date: best.issueNum ? `${best.issueNum}. Sayı` : best.label,
+      thumb: best.thumb ? `/api/proxy-image?url=${encodeURIComponent(best.thumb)}` : '',
+      pdf: best.pdfUrl,
+    }
+  } catch (err) {
+    console.warn('[dergiler] fetchAynenDergi hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** e-Dergi 2: Şehir Kültür Sanat (kayseri.bel.tr) en güncel sayısını çeker. */
+export async function fetchSehirKulturSanat() {
+  try {
+    const res = await fetch('https://www.kayseri.bel.tr/e-dergiler-sehir-kultur-sanat', {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const cardRe = /<li[^>]*>[\s\S]*?<img[^>]+src=["']([^"']*uploads\/edergiler\/kapakresimleri\/[^"']+)["'][\s\S]*?<a[^>]+href=["']([^"']*uploads\/edergiler\/pdf\/sehir_kultur_(\d+)_web\.pdf)["']/gi
+    let best = null
+    let m
+    while ((m = cardRe.exec(html)) !== null) {
+      const issueNum = parseInt(m[3], 10) || 0
+      if (!best || issueNum > best.issueNum) {
+        const imgRaw = m[1].startsWith('http') ? m[1] : `https://www.kayseri.bel.tr/${m[1].replace(/^\/+/, '')}`
+        const pdfRaw = m[2].startsWith('http') ? m[2] : `https://www.kayseri.bel.tr/${m[2].replace(/^\/+/, '')}`
+        best = { issueNum, imgRaw, pdfRaw }
+      }
+    }
+    if (!best) return null
+
+    return {
+      id: `sehir_kultur_${best.issueNum}`,
+      name: 'Şehir Kültür Sanat',
+      title: 'Şehir Kültür Sanat',
+      date: `${best.issueNum}. Sayı`,
+      thumb: `/api/proxy-image?url=${encodeURIComponent(best.imgRaw)}`,
+      pdf: best.pdfRaw,
+    }
+  } catch (err) {
+    console.warn('[dergiler] fetchSehirKulturSanat hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** e-Dergi 3: PTT Dergisi (ptt.gov.tr/yayinlar) en güncel yayını çeker. */
+export async function fetchPttDergisi() {
+  try {
+    const res = await fetch('https://www.ptt.gov.tr/yayinlar', {
+      headers: {
+        'User-Agent': UA,
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7',
+        Referer: 'https://www.ptt.gov.tr/',
+      },
+    })
+    if (!res.ok) {
+      console.warn('[dergiler] fetchPttDergisi HTTP:', res.status)
+      return null
+    }
+    const html = await res.text()
+
+    const nd = html.match(/<script[^>]*id=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i)
+    if (nd) {
+      const data = JSON.parse(nd[1])
+      const publishes = data?.props?.pageProps?.publishModel?.publishes
+      if (Array.isArray(publishes) && publishes.length > 0) {
+        const first = publishes.find((p) => p?.document?.uid && p?.document?.name)
+        if (first) {
+          const docUid = first.document.uid
+          const docName = first.document.name
+          const pdfUrl = `https://pttwebdosya.ptt.gov.tr/api/file/getFile?FileName=${docUid}*${docName}`
+          let thumbUrl = ''
+          if (first.image?.uid && first.image?.name) {
+            const rawImg = `https://pttwebdosya.ptt.gov.tr/api/file/getFile?FileName=${first.image.uid}*${first.image.name}`
+            thumbUrl = `/api/proxy-image?url=${encodeURIComponent(rawImg)}`
+          }
+          return {
+            id: `ptt_${String(docUid).slice(0, 8)}`,
+            name: 'PTT Dergisi',
+            title: first.title || 'PTT Dergisi',
+            date: first.title || 'Güncel',
+            thumb: thumbUrl,
+            pdf: pdfUrl,
+          }
+        }
+      }
+    }
+
+    const pdfM = html.match(/https:\/\/pttwebdosya\.ptt\.gov\.tr\/api\/file\/getFile\?FileName=[^"'\s<>]+\.pdf/i)
+    if (!pdfM) return null
+    const imgM = html.match(/https:\/\/pttwebdosya\.ptt\.gov\.tr\/api\/file\/getFile\?FileName=[^"'\s<>]+\.(?:jpe?g|png|webp)/i)
+    return {
+      id: 'ptt_latest',
+      name: 'PTT Dergisi',
+      title: 'PTT Dergisi',
+      date: 'Güncel',
+      thumb: imgM ? `/api/proxy-image?url=${encodeURIComponent(imgM[0])}` : '',
+      pdf: pdfM[0],
+    }
+  } catch (err) {
+    console.warn('[dergiler] fetchPttDergisi hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** e-Dergi 4 & 5: Yeşilay Dergisi ve Mavi Kırlangıç Çocuk Dergisi en güncel sayılarını çeker. */
+export async function fetchYesilayDergiler() {
+  const specs = [
+    {
+      idPrefix: 'yesilay_dergisi',
+      name: 'Yeşilay Dergisi',
+      listUrl: 'https://www.yesilay.org.tr/medya/yayinlar/yesilay-dergisi/',
+      slugPrefix: 'yesilay-dergisi-',
+    },
+    {
+      idPrefix: 'mavi_kirlangic',
+      name: 'Mavi Kırlangıç',
+      listUrl: 'https://www.yesilay.org.tr/medya/yayinlar/cocuk-dergileri/',
+      slugPrefix: 'mavi-kirlangic-',
+    },
+  ]
+
+  const results = await Promise.all(specs.map(async (sp) => {
+    try {
+      const res = await fetch(sp.listUrl, {
+        headers: { 'User-Agent': UA, Accept: 'text/html' },
+      })
+      if (!res.ok) return null
+      const html = await res.text()
+
+      const linkRe = new RegExp(`#?(?:https?:\\/\\/www\\.yesilay\\.org\\.tr)?(\\/dergiler\\/(${sp.slugPrefix}[^"'\\/#?]+))\\/?`, 'i')
+      const lm = html.match(linkRe)
+      if (!lm) return null
+
+      const detailUrl = `https://www.yesilay.org.tr${lm[1]}`
+      const slug = lm[2]
+
+      const chunk = html.slice(Math.max(0, (lm.index || 0) - 600), Math.min(html.length, (lm.index || 0) + 1200))
+      const imgs = [...chunk.matchAll(/(?:src|data-src)=["']([^"']*\/media\/[^"']+\.(?:jpe?g|png|webp))["']/gi)]
+        .map((x) => x[1])
+        .filter((u) => !/baskanin-mesaji/i.test(u))
+      const fallbackImg = [...html.matchAll(/(?:src|data-src)=["']([^"']*\/media\/[^"']*kapak[^"']*\.(?:jpe?g|png|webp))["']/gi)]
+        .map((x) => x[1])
+        .filter((u) => !/baskanin-mesaji/i.test(u))[0] || ''
+      const chosenImg = imgs[0] || fallbackImg
+      const absImg = chosenImg ? (chosenImg.startsWith('http') ? chosenImg : `https://www.yesilay.org.tr${chosenImg}`) : ''
+
+      const dRes = await fetch(detailUrl, {
+        headers: { 'User-Agent': UA, Accept: 'text/html', Referer: sp.listUrl },
+      })
+      if (!dRes.ok) return null
+      const dHtml = await dRes.text()
+      const pdfM = dHtml.match(/(?:https?:\/\/www\.yesilay\.org\.tr)?\/media\/[^"'\s<>]+\.pdf/i)
+      if (!pdfM) return null
+      const absPdf = pdfM[0].startsWith('http') ? pdfM[0] : `https://www.yesilay.org.tr${pdfM[0]}`
+
+      let dateLabel = 'Güncel'
+      const dm = slug.toLowerCase().match(/(ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik)-?(20\d{2})/)
+      if (dm && TR_MONTHS_MAP[dm[1]]) {
+        const moIdx = parseInt(TR_MONTHS_MAP[dm[1]], 10) - 1
+        dateLabel = `${TR_MONTHS[moIdx] || dm[1]} ${dm[2]}`
+      }
+
+      return {
+        id: `${sp.idPrefix}_${slug.replace(/[^a-z0-9]/gi, '_')}`,
+        name: sp.name,
+        title: sp.name,
+        date: dateLabel,
+        thumb: absImg ? `/api/proxy-image?url=${encodeURIComponent(absImg)}` : '',
+        pdf: absPdf,
+      }
+    } catch (err) {
+      console.warn(`[dergiler] ${sp.name} hatasi:`, String(err?.message ?? err).slice(0, 100))
+      return null
+    }
+  }))
+
+  return results.filter(Boolean)
+}
+
+/** e-Dergi 6: Karanfil Dergisi (karanfildergi.com.tr) en güncel sayısını çeker. */
+export async function fetchKaranfilDergi() {
+  try {
+    const res = await fetch('https://karanfildergi.com.tr/', {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const pdfMatches = [...html.matchAll(/https?:\/\/karanfildergi\.com\.tr\/wp-content\/uploads\/\d{4}\/\d{2}\/[^"'\s<>]+\.pdf/gi)].map((x) => x[0])
+    const uniquePdfs = [...new Set(pdfMatches)]
+    if (uniquePdfs.length === 0) return null
+
+    let bestPdf = uniquePdfs[0]
+    let bestNum = 0
+    for (const u of uniquePdfs) {
+      const m = u.match(/(?:sayi|karanfil)[_-](\d+)/i)
+      const n = m ? parseInt(m[1], 10) : 0
+      if (n > bestNum) {
+        bestNum = n
+        bestPdf = u
+      }
+    }
+
+    let thumbUrl = ''
+    const linkM = html.match(/href=["'](https?:\/\/karanfildergi\.com\.tr\/dergi\/[^"']+)["']/i)
+    const idxPos = linkM ? (linkM.index || 0) : html.indexOf(bestPdf)
+    const chunk = html.slice(Math.max(0, idxPos - 800), Math.min(html.length, idxPos + 800))
+    const covCandidates = [...chunk.matchAll(/https?:\/\/karanfildergi\.com\.tr\/wp-content\/uploads\/\d{4}\/\d{2}\/[^"'\s<>]+\.(?:jpe?g|png|webp)/gi)]
+      .map((x) => x[0])
+      .filter((u) => !/logo|cropped-|150x150/i.test(u))
+    if (covCandidates[0]) {
+      thumbUrl = covCandidates[0]
+    } else if (linkM) {
+      const dRes = await fetch(linkM[1], { headers: { 'User-Agent': UA, Referer: 'https://karanfildergi.com.tr/' } }).catch(() => null)
+      if (dRes?.ok) {
+        const dHtml = await dRes.text()
+        const dImgs = [...dHtml.matchAll(/https?:\/\/karanfildergi\.com\.tr\/wp-content\/uploads\/\d{4}\/\d{2}\/[^"'\s<>]+\.(?:jpe?g|png|webp)/gi)]
+          .map((x) => x[0])
+          .filter((u) => !/logo|cropped-|150x150/i.test(u))
+        if (dImgs[0]) thumbUrl = dImgs[0]
+      }
+    }
+
+    return {
+      id: `karanfil_${bestNum || 'latest'}`,
+      name: 'Karanfil Dergisi',
+      title: 'Karanfil Dergisi',
+      date: bestNum ? `${bestNum}. Sayı` : 'Güncel',
+      thumb: thumbUrl ? `/api/proxy-image?url=${encodeURIComponent(thumbUrl)}` : '',
+      pdf: bestPdf,
+    }
+  } catch (err) {
+    console.warn('[dergiler] fetchKaranfilDergi hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** 40. Denizli Güneş gazetesinin en güncel tam sayısını (PDF + kapak) çeker. */
+export async function fetchDenizliGunes() {
+  try {
+    const res = await fetch('https://www.denizligunes.com/edergi/', {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const linkRe = /href=["'](?:https?:\/\/www\.denizligunes\.com)?(\/edergi\/(?!kategori\/)[^"']*?-(\d+))["']/gi
+    let best = null
+    let m
+    while ((m = linkRe.exec(html)) !== null) {
+      const idNum = parseInt(m[2], 10) || 0
+      if (!best || idNum > best.idNum) {
+        best = { href: m[1], idNum }
+      }
+    }
+    if (!best) return null
+
+    const dRes = await fetch(`https://www.denizligunes.com${best.href}`, {
+      headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://www.denizligunes.com/edergi/' },
+    })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+
+    const pdfM = dHtml.match(/https?:\/\/[^"'\s<>]+\.pdf/i)
+    if (!pdfM) return null
+
+    const resizeM = dHtml.match(/https?:\/\/denizligunescom\.teimg\.com\/resize\/\d+x\d+\/[^"'\s<>]+\.(?:jpe?g|png|webp)/i) ||
+                    html.match(new RegExp(`href=["'](?:https?:\\/\\/www\\.denizligunes\\.com)?${best.href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["'][\\s\\S]{0,400}?src=["'](https?:\\/\\/denizligunescom\\.teimg\\.com\\/[^"']+\\.(?:jpe?g|png|webp))["']`, 'i'))
+    const ogM = dHtml.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)
+    let rawThumb = resizeM ? (resizeM[1] || resizeM[0]) : (ogM ? ogM[1] : '')
+    rawThumb = rawThumb.replace(/\/resize\/\d+x\d+\//i, '/')
+
+    let isoDate = ''
+    const dm = dHtml.match(/(\d{2})\.(\d{2})\.(20\d{2})/)
+    if (dm) {
+      isoDate = `${dm[3]}-${dm[2]}-${dm[1]}`
+    } else {
+      const pm = pdfM[0].match(/(?<!\d)(\d{2})(\d{2})(20\d{2})(?!\d)/)
+      if (pm && Number(pm[2]) >= 1 && Number(pm[2]) <= 12) {
+        isoDate = `${pm[3]}-${pm[2]}-${pm[1]}`
+      }
+    }
+    if (!isoDate) isoDate = getTurkeyDate(0).iso
+
+    return {
+      id: `denizligunes_${best.idNum}`,
+      name: 'Denizli Güneş',
+      title: 'Denizli Güneş',
+      date: formatTurkishDate(isoDate),
+      thumb: rawThumb ? `/api/proxy-image?url=${encodeURIComponent(rawThumb)}` : '',
+      pdf: pdfM[0],
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchDenizliGunes hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** 41. Merhaba Gazetesi en güncel sayısını (çoklu JPEG sayfa) çeker. */
+export async function fetchMerhabaGazetesi() {
+  try {
+    const res = await fetch('https://www.merhabahaber.com/egazete/merhaba-gazetesi-1.htm', {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const linkRe = /href=["'](?:https?:\/\/www\.merhabahaber\.com)?(\/egazete\/merhaba-gazetesi\/(\d{2})-(\d{2})-(20\d{2})-(\d+)\.htm)["']/gi
+    let best = null
+    let m
+    while ((m = linkRe.exec(html)) !== null) {
+      const isoDate = `${m[4]}-${m[3]}-${m[2]}`
+      const issueId = parseInt(m[5], 10) || 0
+      if (!best || isoDate > best.isoDate || (isoDate === best.isoDate && issueId > best.issueId)) {
+        best = { href: m[1], isoDate, issueId, issueStr: m[5] }
+      }
+    }
+    if (!best) return null
+
+    const dRes = await fetch(`https://www.merhabahaber.com${best.href}`, {
+      headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://www.merhabahaber.com/egazete/merhaba-gazetesi-1.htm' },
+    })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+
+    const byPage = new Map()
+    const imgRe = /data-img=["'](https?:\/\/d\.merhabahaber\.com\/gazette\/\d+\/(\d+)\.jpe?g)["']/gi
+    let pm
+    while ((pm = imgRe.exec(dHtml)) !== null) {
+      const pNum = parseInt(pm[2], 10)
+      if (!byPage.has(pNum)) byPage.set(pNum, pm[1])
+    }
+    const pages = [...byPage.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([pNum, u]) => ({
+        page: pNum,
+        img: `/api/proxy-image?url=${encodeURIComponent(u)}`,
+        thumb: `/api/proxy-image?url=${encodeURIComponent(u)}`,
+      }))
+    if (pages.length === 0) return null
+
+    return {
+      id: `merhaba_${best.issueStr}`,
+      name: 'Merhaba Gazetesi',
+      title: 'Merhaba Gazetesi',
+      date: formatTurkishDate(best.isoDate),
+      thumb: pages[0].thumb,
+      pdf: '',
+      pageCount: pages.length,
+      pages,
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchMerhabaGazetesi hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** 42. Kastamonu İstiklal gazetesinin en güncel tam sayısını (PDF + kapak) çeker. */
+export async function fetchKastamonuIstiklal() {
+  try {
+    const res = await fetch('https://www.kastamonuistiklal.com/e-gazete', {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const linkRe = /href=["'](?:https?:\/\/www\.kastamonuistiklal\.com)?(\/e-gazete\/(\d{1,2})-([a-zçğıöşü]+)-(20\d{2})[^"']*?)["']/gi
+    let best = null
+    let m
+    while ((m = linkRe.exec(html)) !== null) {
+      const month = TR_MONTHS_MAP[m[3].toLowerCase()]
+      if (!month) continue
+      const day = String(parseInt(m[2], 10)).padStart(2, '0')
+      const isoDate = `${m[4]}-${month}-${day}`
+      if (!best || isoDate > best.isoDate) {
+        best = { href: m[1], isoDate }
+      }
+    }
+    if (!best) return null
+
+    const dRes = await fetch(`https://www.kastamonuistiklal.com${best.href}`, {
+      headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://www.kastamonuistiklal.com/e-gazete' },
+    })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+
+    const pdfM = dHtml.match(/https?:\/\/[^"'\s<>]+\.pdf/i)
+    if (!pdfM) return null
+
+    const resizeM = dHtml.match(/https?:\/\/kastamonuistiklalcom\.teimg\.com\/resize\/\d+x\d+\/[^"'\s<>]+\.(?:jpe?g|png|webp)/i) ||
+                    html.match(new RegExp(`href=["'](?:https?:\\/\\/www\\.kastamonuistiklal\\.com)?${best.href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["'][\\s\\S]{0,400}?src=["'](https?:\\/\\/kastamonuistiklalcom\\.teimg\\.com\\/[^"']+\\.(?:jpe?g|png|webp))["']`, 'i'))
+    const ogM = dHtml.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)
+    let rawThumb = resizeM ? (resizeM[1] || resizeM[0]) : (ogM ? ogM[1] : '')
+    rawThumb = rawThumb.replace(/\/resize\/\d+x\d+\//i, '/')
+
+    return {
+      id: `kastamonuistiklal_${best.isoDate.replace(/-/g, '')}`,
+      name: 'Kastamonu İstiklal',
+      title: 'Kastamonu İstiklal Gazetesi',
+      date: formatTurkishDate(best.isoDate),
+      thumb: rawThumb ? `/api/proxy-image?url=${encodeURIComponent(rawThumb)}` : '',
+      pdf: pdfM[0],
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchKastamonuIstiklal hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** 61. Gazete Kayseri en güncel sayısını (çoklu WebP) çeker. */
+export async function fetchGazeteKayseri() {
+  try {
+    const res = await fetch('https://www.gazetekayseri.com.tr/gazete-arsivi', {
+      headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://www.gazetekayseri.com.tr/' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const linkRe = /href=["'](?:https?:\/\/www\.gazetekayseri\.com\.tr)?(\/gazete-arsiv\/(\d{1,2})-([a-zçğıöşü]+)-(20\d{2})[^"'/?#]*\/(\d+))["']/gi
+    let best = null
+    let m
+    while ((m = linkRe.exec(html)) !== null) {
+      const mo = TR_MONTHS_MAP[m[3].toLowerCase()]
+      if (!mo) continue
+      const isoDate = `${m[4]}-${mo}-${String(parseInt(m[2], 10)).padStart(2, '0')}`
+      if (!best || isoDate > best.isoDate || (isoDate === best.isoDate && Number(m[5]) > Number(best.idNum))) {
+        best = { path: m[1], isoDate, idNum: m[5] }
+      }
+    }
+    if (!best) return null
+
+    const dRes = await fetch(`https://www.gazetekayseri.com.tr${best.path}`, {
+      headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://www.gazetekayseri.com.tr/gazete-arsivi' },
+    })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+
+    const rawMatches = [...dHtml.matchAll(/https?:\/\/images\.gazetekayseri\.com\.tr\/arsivgaleri\/\d{4}\/\d{2}\/[^\s"')<>]+\.(?:webp|jpe?g|png)/gi)]
+      .map((x) => x[0])
+    const byStem = new Map()
+    for (const u of rawMatches) {
+      const stem = u.replace(/\.(?:webp|jpe?g|png)$/i, '')
+      const prev = byStem.get(stem)
+      if (!prev || (/\.webp$/i.test(u) && !/\.webp$/i.test(prev))) {
+        byStem.set(stem, u)
+      }
+    }
+    const imgs = [...byStem.values()]
+    if (!imgs.length) return null
+    imgs.sort((a, b) => {
+      const pa = parseInt((a.match(/\/(\d+)-[^/]+$/) || [])[1] || '0', 10)
+      const pb = parseInt((b.match(/\/(\d+)-[^/]+$/) || [])[1] || '0', 10)
+      return pa && pb && pa !== pb ? pa - pb : 0
+    })
+
+    const pages = imgs.map((u, idx) => ({
+      page: idx + 1,
+      img: `/api/proxy-image?url=${encodeURIComponent(u)}`,
+      thumb: `/api/proxy-image?url=${encodeURIComponent(u)}`,
+    }))
+
+    return {
+      id: `gazetekayseri_${best.idNum}`,
+      name: 'Gazete Kayseri',
+      title: 'Gazete Kayseri',
+      date: formatTurkishDate(best.isoDate),
+      thumb: pages[0].thumb,
+      pdf: '',
+      pageCount: pages.length,
+      pages,
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchGazeteKayseri hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** 63. Muşkara Haber en güncel sayısını (Tam PDF) çeker. */
+export async function fetchMuskaraHaber() {
+  try {
+    const res = await fetch('https://www.muskarahaber.com/egazete', {
+      headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://www.muskarahaber.com/' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const linkRe = /href=["'](?:https?:\/\/www\.muskarahaber\.com)?(\/egazete\/(\d{1,2})-([a-zçğıöşü]+)-(20\d{2})[^"'?#]*)["']/gi
+    let best = null
+    let m
+    while ((m = linkRe.exec(html)) !== null) {
+      const mo = TR_MONTHS_MAP[m[3].toLowerCase()]
+      if (!mo) continue
+      const isoDate = `${m[4]}-${mo}-${String(parseInt(m[2], 10)).padStart(2, '0')}`
+      if (!best || isoDate > best.isoDate) {
+        best = { href: m[1], isoDate }
+      }
+    }
+    if (!best) return null
+
+    const dRes = await fetch(`https://www.muskarahaber.com${best.href}`, {
+      headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://www.muskarahaber.com/egazete' },
+    })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+
+    const pdfM = dHtml.match(/https?:\/\/[^"'\s<>]+\.pdf/i)
+    if (!pdfM) return null
+
+    const resizeM = dHtml.match(/https?:\/\/muskarahabercom\.teimg\.com\/resize\/\d+x\d+\/[^"'\s<>]+\.(?:jpe?g|png|webp)/i) ||
+      html.match(new RegExp(`href=["'](?:https?:\\/\\/www\\.muskarahaber\\.com)?${best.href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}["'][\\s\\S]{0,400}?src=["'](https?:\\/\\/muskarahabercom\\.teimg\\.com\\/[^"']+\\.(?:jpe?g|png|webp))["']`, 'i'))
+    const ogM = dHtml.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)
+    let rawThumb = resizeM ? (resizeM[1] || resizeM[0]) : (ogM ? ogM[1] : '')
+    rawThumb = rawThumb.replace(/\/resize\/\d+x\d+\//i, '/')
+
+    return {
+      id: `muskarahaber_${best.isoDate.replace(/-/g, '')}`,
+      name: 'Muşkara Haber',
+      title: 'Muşkara Haber',
+      date: formatTurkishDate(best.isoDate),
+      thumb: rawThumb ? `/api/proxy-image?url=${encodeURIComponent(rawThumb)}` : '',
+      pdf: pdfM[0],
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchMuskaraHaber hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** 64. Ürgüp Haber en güncel sayısını (Tam PDF - WordPress REST API) çeker. */
+export async function fetchUrgupHaber() {
+  try {
+    const res = await fetch('https://www.urguphaber.com.tr/wp-json/wp/v2/posts?categories=15&per_page=3&_embed=wp:featuredmedia', {
+      headers: { 'User-Agent': UA, Accept: 'application/json' },
+    })
+    if (!res.ok) return null
+    const posts = await res.json().catch(() => null)
+    if (!Array.isArray(posts) || !posts.length) return null
+
+    for (const p of posts) {
+      const content = String(p?.content?.rendered || '')
+      const dflipM = content.match(/"source"\s*:\s*"(https?:\\\/\\\/[^"]+\.pdf)"/i)
+      const directPdfM = content.match(/https?:\/\/www\.urguphaber\.com\.tr\/wp-content\/uploads\/[^"'\s<>]+\.pdf/i)
+      const pdfUrl = dflipM ? dflipM[1].replace(/\\\//g, '/') : (directPdfM ? directPdfM[0] : '')
+      if (!pdfUrl) continue
+
+      const postIso = String(p?.date || '').slice(0, 10)
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(postIso)) continue
+      const [py, pm, pd] = postIso.split('-').map(Number)
+      const coverIso = new Date(Date.UTC(py, pm - 1, pd) + 86400000).toISOString().slice(0, 10)
+      const rawThumb = p?._embedded?.['wp:featuredmedia']?.[0]?.source_url || ''
+
+      return {
+        id: `urguphaber_${p.id}_${coverIso.replace(/-/g, '')}`,
+        name: 'Ürgüp Haber',
+        title: 'Ürgüp Haber',
+        date: formatTurkishDate(coverIso),
+        thumb: rawThumb,
+        pdf: pdfUrl,
+      }
+    }
+    return null
+  } catch (err) {
+    console.warn('[gazeteler] fetchUrgupHaber hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** 65. Niğde Günaydın en güncel sayısını (Tam PDF) çeker. */
+export async function fetchNigdeGunaydin() {
+  try {
+    const res = await fetch('https://nigdegunaydin.com/e-gazete/', {
+      headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://nigdegunaydin.com/' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const cardRe = /href=["']?(\/e-gazete\/2-(\d+))["']?[^>]*>[\s\S]{0,300}?<img[^>]+src=['"]([^'"]+)['"][^>]+alt=['"]([^'"]+)['"]/gi
+    let best = null
+    let m
+    while ((m = cardRe.exec(html)) !== null) {
+      const idNum = parseInt(m[2], 10)
+      const imgPath = m[3]
+      const altTxt = m[4]
+        .replace(/&#199;/g, 'Ç').replace(/&#231;/g, 'ç')
+        .replace(/&#304;/g, 'İ').replace(/&#305;/g, 'ı')
+        .replace(/&#214;/g, 'Ö').replace(/&#246;/g, 'ö')
+        .replace(/&#350;/g, 'Ş').replace(/&#351;/g, 'ş')
+        .replace(/&#220;/g, 'Ü').replace(/&#252;/g, 'ü')
+        .toLowerCase()
+      let isoDate = ''
+      const dm = altTxt.match(/(\d{1,2})\s+([a-zçğıöşü]+)\s+(20\d{2})/)
+      if (dm && TR_MONTHS_MAP[dm[2]]) {
+        isoDate = `${dm[3]}-${TR_MONTHS_MAP[dm[2]]}-${String(parseInt(dm[1], 10)).padStart(2, '0')}`
+      } else {
+        const pm = imgPath.match(/resimler\/(20\d{2})-(\d{1,2})\/(\d{1,2})\//)
+        if (pm) isoDate = `${pm[1]}-${String(pm[2]).padStart(2, '0')}-${String(pm[3]).padStart(2, '0')}`
+      }
+      if (!isoDate) continue
+      if (!best || idNum > best.idNum) {
+        best = { path: m[1], idNum, imgPath, isoDate }
+      }
+    }
+    if (!best) return null
+
+    const dRes = await fetch(`https://nigdegunaydin.com${best.path}`, {
+      headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://nigdegunaydin.com/e-gazete/' },
+    })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+
+    const pdfM = dHtml.match(/pdf\s*:\s*['"]([^'"]+\.pdf)['"]/i) || dHtml.match(/(?:https?:\/\/nigdegunaydin\.com)?(\/resimler\/[^"'\s<>]+\.pdf)/i)
+    if (!pdfM) return null
+    const rawPdf = pdfM[1] || pdfM[0]
+    const pdfUrl = rawPdf.startsWith('http') ? rawPdf : `https://nigdegunaydin.com${rawPdf.startsWith('/') ? '' : '/'}${rawPdf}`
+    const rawThumb = best.imgPath.startsWith('http') ? best.imgPath : `https://nigdegunaydin.com${best.imgPath.startsWith('/') ? '' : '/'}${best.imgPath}`
+
+    return {
+      id: `nigdegunaydin_${best.idNum}`,
+      name: 'Niğde Günaydın',
+      title: 'Niğde Günaydın',
+      date: formatTurkishDate(best.isoDate),
+      thumb: rawThumb ? `/api/proxy-image?url=${encodeURIComponent(rawThumb)}` : '',
+      pdf: pdfUrl,
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchNigdeGunaydin hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/** 66. Büyükliman Postası en güncel sayısını (Tam PDF) çeker. */
+export async function fetchBuyuklimanPostasi() {
+  try {
+    const res = await fetch('https://www.buyuklimanpostasi.com/edergi', {
+      headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://www.buyuklimanpostasi.com/' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const linkRe = /href=["'](?:https?:\/\/www\.buyuklimanpostasi\.com)?(\/edergi\/(\d{2})(\d{2})(20\d{2})[^"'?#]*)["']/gi
+    let best = null
+    let m
+    while ((m = linkRe.exec(html)) !== null) {
+      const dd = Number(m[2])
+      const mm = Number(m[3])
+      const yy = m[4]
+      if (mm < 1 || mm > 12 || dd < 1 || dd > 31) continue
+      const isoDate = `${yy}-${m[3]}-${m[2]}`
+      if (!best || isoDate > best.isoDate) {
+        best = { href: m[1], isoDate }
+      }
+    }
+    if (!best) return null
+
+    const dRes = await fetch(`https://www.buyuklimanpostasi.com${best.href}`, {
+      headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://www.buyuklimanpostasi.com/edergi' },
+    })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+
+    const pdfM = dHtml.match(/https?:\/\/[^"'\s<>]+\.pdf/i)
+    if (!pdfM) return null
+
+    const escHref = best.href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const cardImgM = html.match(
+      new RegExp(`href=["'](?:https?:\\/\\/www\\.buyuklimanpostasi\\.com)?${escHref}["'][\\s\\S]{0,400}?src=["'](https?:\\/\\/buyuklimanpostasicom\\.teimg\\.com\\/[^"']+\\.(?:jpe?g|png|webp))["']`, 'i'),
+    )
+    const detailImgM =
+      dHtml.match(/https?:\/\/buyuklimanpostasicom\.teimg\.com\/(?:resize\/\d+x\d+\/)?buyuklimanpostasi-com\/uploads\/[^"'\s<>]+\.(?:jpe?g|png|webp)/i) ||
+      dHtml.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)
+    let rawThumb = cardImgM?.[1] || detailImgM?.[1] || detailImgM?.[0] || ''
+    rawThumb = rawThumb.replace(/\/resize\/\d+x\d+\//i, '/')
+
+    return {
+      id: `buyuklimanpostasi_${best.isoDate.replace(/-/g, '')}`,
+      name: 'Büyükliman Postası',
+      title: 'Büyükliman Postası',
+      date: formatTurkishDate(best.isoDate),
+      thumb: rawThumb ? `/api/proxy-image?url=${encodeURIComponent(rawThumb)}` : '',
+      pdf: pdfM[0],
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchBuyuklimanPostasi hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+function resolveStarKibrisIsoFromLm(dayNum, lmMs) {
+  if (!lmMs) return getTurkeyDate(0).iso
+  for (const offsetHours of [3, 27, -21]) {
+    const dt = new Date(lmMs + offsetHours * 3600 * 1000)
+    if (dt.getUTCDate() === dayNum) {
+      return dt.toISOString().slice(0, 10)
+    }
+  }
+  return new Date(lmMs + 3 * 3600 * 1000).toISOString().slice(0, 10)
+}
+
+/** 67. Kıbrıs Star (starkibris.net) güncel sayısını taze sayfa doğrulamasıyla (JPG sayfalar) çeker. */
+export async function fetchKibrisStar() {
+  try {
+    const res = await fetch('https://www.starkibris.net/egazete/egazete.asp', {
+      headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://www.starkibris.net/' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const dayM = html.match(/images\/(\d{1,2})sayfa1\.jpg/i)
+    if (!dayM) return null
+    const dayNum = Number(dayM[1])
+
+    const checkPageFresh = async (pageNo, refLmMs) => {
+      const imgUrl = `https://www.starkibris.net/egazete/images/${dayNum}sayfa${pageNo}.jpg`
+      const h = await fetch(imgUrl, {
+        method: 'HEAD',
+        headers: { 'User-Agent': UA, Referer: 'https://www.starkibris.net/egazete/egazete.asp' },
+      }).catch(() => null)
+      if (!h?.ok) return { ok: false, lmMs: 0, url: imgUrl }
+      const lmStr = h.headers.get('last-modified')
+      const lmMs = lmStr ? Date.parse(lmStr) : 0
+      if (refLmMs && lmMs && Math.abs(lmMs - refLmMs) > 36 * 3600 * 1000) {
+        return { ok: false, lmMs, url: imgUrl }
+      }
+      return { ok: true, lmMs, url: imgUrl }
+    }
+
+    const p1 = await checkPageFresh(1, 0)
+    if (!p1.ok || !p1.lmMs) return null
+    const p2 = await checkPageFresh(2, p1.lmMs)
+    if (!p2.ok) return null
+
+    // Sayı sonundaki eski aylardan kalma bayat sayfaları elemek için ikili arama
+    let lo = 2
+    let hi = 20
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1
+      const probe = await checkPageFresh(mid, p1.lmMs)
+      if (probe.ok) lo = mid
+      else hi = mid - 1
+    }
+
+    const isoDate = resolveStarKibrisIsoFromLm(dayNum, p1.lmMs)
+    const pages = []
+    for (let p = 1; p <= lo; p++) {
+      const fullUrl = `https://www.starkibris.net/egazete/images/${dayNum}sayfa${p}.jpg`
+      pages.push({
+        page: p,
+        img: `/api/proxy-image?url=${encodeURIComponent(fullUrl)}`,
+        thumb: `/api/proxy-image?url=${encodeURIComponent(fullUrl)}`,
+      })
+    }
+
+    return {
+      id: `kibrisstar_${isoDate.replace(/-/g, '')}`,
+      name: 'Kıbrıs Star',
+      title: 'Kıbrıs Star',
+      date: formatTurkishDate(isoDate),
+      thumb: pages[0].thumb,
+      pdf: '',
+      pageCount: pages.length,
+      pages,
+    }
+  } catch (err) {
+    console.warn('[gazeteler] fetchKibrisStar hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+const AKDENIZ_MONTH_LOC = {
+  '01': 'ocakta', '02': 'subatta', '03': 'martta', '04': 'nisanda',
+  '05': 'mayista', '06': 'haziranda', '07': 'temmuzda', '08': 'agustosta',
+  '09': 'eylulde', '10': 'ekimde', '11': 'kasimda', '12': 'aralikta',
+}
+
+function parseAkdenizHtmlIssue(dHtml, fallbackIso, listHtml = '', href = '') {
+  const pdfM = dHtml.match(/https?:\/\/[^"'\s<>]+\.pdf/i)
+  if (!pdfM) return null
+  const pdfUrl = pdfM[0]
+  const pdfDateM = pdfUrl.match(/akdeniz-(\d{2})(\d{2})(20\d{2})\.pdf/i)
+  const isoDate = pdfDateM ? `${pdfDateM[3]}-${pdfDateM[2]}-${pdfDateM[1]}` : fallbackIso
+  if (!isoDate) return null
+
+  const resizeM = dHtml.match(/https?:\/\/akdenizgazetesicom\.teimg\.com\/resize\/\d+x\d+\/[^"'\s<>]+\.(?:jpe?g|png|webp)/i)
+  const escHref = href ? href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : ''
+  const listImgM = escHref && listHtml
+    ? listHtml.match(new RegExp(`href=["'](?:https?:\\/\\/www\\.akdenizgazetesi\\.com)?${escHref}["'][\\s\\S]{0,400}?src=["'](https?:\\/\\/akdenizgazetesicom\\.teimg\\.com\\/[^"']+\\.(?:jpe?g|png|webp))["']`, 'i'))
+    : null
+  const uploadImgM = dHtml.match(/https?:\/\/akdenizgazetesicom\.teimg\.com\/(?:resize\/\d+x\d+\/)?akdenizgazetesi-com\/uploads\/20\d{2}\/\d{2}\/[^"'\s<>]+\.(?:jpe?g|png|webp)/i)
+  let rawThumb = listImgM?.[1] || resizeM?.[0] || uploadImgM?.[0] || ''
+  if (/favicon|akdeniz-gazete\.png/i.test(rawThumb)) rawThumb = resizeM?.[0] || listImgM?.[1] || ''
+  rawThumb = rawThumb.replace(/\/resize\/\d+x\d+\//i, '/')
+
+  return {
+    id: `akdenizgazetesi_${isoDate.replace(/-/g, '')}`,
+    name: 'Akdeniz Gazetesi',
+    title: 'Akdeniz Gazetesi',
+    date: formatTurkishDate(isoDate),
+    thumb: rawThumb ? `/api/proxy-image?url=${encodeURIComponent(rawThumb)}` : '',
+    pdf: pdfUrl,
+  }
+}
+
+/** 68. Akdeniz Gazetesi en güncel sayısını (Tam PDF) çeker. */
+export async function fetchAkdenizGazetesi() {
+  try {
+    const trToday = getTurkeyDate(0).iso
+    const [ty, tm, td] = trToday.split('-')
+    const loc = AKDENIZ_MONTH_LOC[tm]
+    if (loc) {
+      const slugBase = `/egazete/akdeniz-gazetesi-${td}-${loc}-hangi-haberlere-yer-verdi`
+      for (const path of [slugBase, `${slugBase}-1`]) {
+        const dRes = await fetch(`https://www.akdenizgazetesi.com${path}`, {
+          headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://www.akdenizgazetesi.com/egazete/' },
+        }).catch(() => null)
+        if (dRes?.ok) {
+          const dHtml = await dRes.text()
+          const parsed = parseAkdenizHtmlIssue(dHtml, trToday, '', path)
+          if (parsed) return parsed
+        }
+      }
+    }
+
+    const res = await fetch('https://www.akdenizgazetesi.com/egazete/', {
+      headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://www.akdenizgazetesi.com/' },
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+
+    const linkRe = /href=["'](?:https?:\/\/www\.akdenizgazetesi\.com)?(\/egazete\/akdeniz-gazetesi-(\d{1,2})-([a-zçğıöşü]+?)(?:ta|te|da|de)-[^"'?#]+)["']/gi
+    let best = null
+    let m
+    while ((m = linkRe.exec(html)) !== null) {
+      const dd = Number(m[2])
+      const rawMon = m[3].toLowerCase().replace(/ı/g, 'i').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ö/g, 'o').replace(/ç/g, 'c')
+      const normMap = { ocak: '01', subat: '02', mart: '03', nisan: '04', mayis: '05', haziran: '06', temmuz: '07', agustos: '08', eylul: '09', ekim: '10', kasim: '11', aralik: '12' }
+      const mo = normMap[rawMon] || TR_MONTHS_MAP[m[3].toLowerCase()]
+      if (!mo) continue
+      const chunk = html.slice(m.index, m.index + 450)
+      const yrM = chunk.match(/uploads\/(20\d{2})\//)
+      let yy = yrM ? Number(yrM[1]) : Number(ty)
+      if (!yrM && Number(mo) > Number(tm) + 1) yy -= 1
+      const isoDate = `${yy}-${mo}-${String(dd).padStart(2, '0')}`
+      if (!best || isoDate > best.isoDate) {
+        best = { href: m[1], isoDate }
+      }
+    }
+    if (!best) return null
+
+    const dRes = await fetch(`https://www.akdenizgazetesi.com${best.href}`, {
+      headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://www.akdenizgazetesi.com/egazete/' },
+    })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+    return parseAkdenizHtmlIssue(dHtml, best.isoDate, html, best.href)
+  } catch (err) {
+    console.warn('[gazeteler] fetchAkdenizGazetesi hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
 /** Eşzamanlı istek limitini aşmamak için görevleri küçük gruplar halinde çalıştırır */
 async function batchAll(tasks, batchSize = 6) {
   const results = []
@@ -3007,13 +5643,15 @@ async function batchAll(tasks, batchSize = 6) {
 }
 
 /**
- * eGazeteleri ve eDergileri D1 önbelleğinden okur, gerekirse arka planda günceller.
+ * eGazeteleri ve eDergileri D1 önbelleğinden okur, 50 alt-istek sınırını aşmamak için 3 dalga (wave) halinde günceller.
  */
-export async function getGazeteler(env, forceFresh = false) {
+export async function getGazeteler(env, forceFresh = false, requestedWave = 0) {
   const CACHE_KEY = 'daily_gazeteler_v32_cache'
-  const TTL_MS = 30 * 60 * 1000 // 30 dakika önbellek süresi
+  const trNowDate = new Date(Date.now() + 3 * 3600 * 1000)
+  const trHour = trNowDate.getUTCHours()
+  const TTL_MS = trHour >= 6 && trHour <= 14 ? 5 * 60 * 1000 : 15 * 60 * 1000
   let cachedData = null
-  const todayTr = formatTurkishDate(new Date().toISOString().slice(0, 10))
+  const todayTr = formatTurkishDate(getTurkeyDate(0).iso)
 
   try {
     const row = await env.DB.prepare('SELECT value FROM system_settings WHERE key = ?')
@@ -3022,15 +5660,24 @@ export async function getGazeteler(env, forceFresh = false) {
     if (row?.value) {
       cachedData = JSON.parse(row.value)
       const age = Date.now() - (cachedData.timestamp || 0)
-      const cachedDate = cachedData.data?.updated_at ? formatTurkishDate(cachedData.data.updated_at.slice(0, 10)) : ''
-      const isSameDay = cachedDate === todayTr
+      const cachedTrIso = cachedData.data?.updated_at
+        ? new Date(new Date(cachedData.data.updated_at).getTime() + 3 * 3600 * 1000).toISOString().slice(0, 10)
+        : ''
+      const isSameDay = cachedTrIso === getTurkeyDate(0).iso
+      const cachedNames = new Set((cachedData.data?.tam_sayi || []).map((g) => g.name))
+      const cachedDergiNames = new Set((cachedData.data?.dergiler || []).map((d) => d.name))
+      const anyNewWaveMissing =
+        ['Öncü', 'Yeşil Giresun', 'Giresun İleri', 'Şok', 'İstiklal', 'Damga', 'Ege Telgraf', 'Hudut', 'Edirne Yenigün', 'Konya Yenigün', '5 Ocak', 'Antalya Ekspres', 'Körfez Star', 'Telgraf', 'Kesin Karar', 'Günaydın', 'Alanya Postası', 'Alanya Türk', 'Toros', 'Afyon Şehir', 'Aksaray Egemen', 'Körfez Gazetesi', 'Lider Gazetesi', 'Batman Gazetesi', 'Pusula Gazetesi', 'Denizli Güneş', 'Merhaba Gazetesi', 'Kastamonu İstiklal', 'Gazete Kayseri', 'Muşkara Haber', 'Ürgüp Haber', 'Niğde Günaydın', 'Büyükliman Postası', 'Kıbrıs Star', 'Akdeniz Gazetesi'].some((n) => !cachedNames.has(n)) ||
+        ['Teori Dergisi', 'Aynen Dergi', 'Şehir Kültür Sanat', 'Yeşilay Dergisi', 'Mavi Kırlangıç', 'Karanfil Dergisi'].some((n) => !cachedDergiNames.has(n))
 
       if (
         !forceFresh &&
+        !requestedWave &&
         isSameDay &&
         age < TTL_MS &&
-        cachedData.data?.mansetler?.length &&
-        cachedData.data?.tam_sayi?.length >= 20 &&
+        !anyNewWaveMissing &&
+        (cachedData.data?.mansetler?.length || 0) >= 30 &&
+        cachedData.data?.tam_sayi?.length >= 25 &&
         cachedData.data?.dergiler?.length >= 10
       ) {
         return cachedData.data
@@ -3040,7 +5687,36 @@ export async function getGazeteler(env, forceFresh = false) {
     console.warn('[gazeteler] onbellek okuma hatasi:', String(err?.message ?? err).slice(0, 100))
   }
 
-  // Önbellek yoksa veya eskimişse taze veriyi çek
+  const existingNames = new Set((cachedData?.data?.tam_sayi || []).map((g) => g.name))
+  const existingDergiNames = new Set((cachedData?.data?.dergiler || []).map((d) => d.name))
+  const wave1Missing = (cachedData?.data?.mansetler?.length || 0) < 30
+  const wave2Missing = ['Öncü', 'Yeşil Giresun', 'Giresun İleri'].some((n) => !existingNames.has(n))
+  const wave3Missing = ['Şok', 'İstiklal', 'Damga', 'Ege Telgraf', 'Hudut', 'Edirne Yenigün', 'Konya Yenigün'].some((n) => !existingNames.has(n))
+  const wave4Missing = ['5 Ocak', 'Antalya Ekspres', 'Körfez Star', 'Telgraf', 'Kesin Karar', 'Günaydın', 'Alanya Postası', 'Alanya Türk', 'Toros'].some((n) => !existingNames.has(n)) || !existingDergiNames.has('Teori Dergisi')
+  const wave5Missing =
+    ['Afyon Şehir', 'Aksaray Egemen', 'Körfez Gazetesi', 'Lider Gazetesi', 'Batman Gazetesi', 'Pusula Gazetesi', 'Denizli Güneş', 'Merhaba Gazetesi', 'Kastamonu İstiklal'].some((n) => !existingNames.has(n)) ||
+    ['Aynen Dergi', 'Şehir Kültür Sanat', 'Yeşilay Dergisi', 'Mavi Kırlangıç', 'Karanfil Dergisi'].some((n) => !existingDergiNames.has(n))
+  const wave6Missing = ['Gazete Kayseri', 'Muşkara Haber', 'Ürgüp Haber', 'Niğde Günaydın', 'Büyükliman Postası', 'Kıbrıs Star', 'Akdeniz Gazetesi'].some((n) => !existingNames.has(n))
+  const waveTimestamps = { ...(cachedData?.waveTimestamps || {}) }
+  const oldestWave = [1, 2, 3, 4, 5, 6].reduce((best, w) =>
+    Number(waveTimestamps[w] || 0) < Number(waveTimestamps[best] || 0) ? w : best,
+  1)
+  const activeWave = [1, 2, 3, 4, 5, 6].includes(Number(requestedWave))
+    ? Number(requestedWave)
+    : !cachedData?.data?.tam_sayi?.length || wave1Missing
+      ? 1
+      : wave2Missing
+        ? 2
+        : wave3Missing
+          ? 3
+          : wave4Missing
+            ? 4
+            : wave5Missing
+              ? 5
+              : wave6Missing
+                ? 6
+                : oldestWave
+
   const prevMap = {}
   if (cachedData?.data?.mansetler) {
     for (const m of cachedData.data.mansetler) {
@@ -3048,88 +5724,204 @@ export async function getGazeteler(env, forceFresh = false) {
     }
   }
 
-  // Yankı ve egitim.store dergilerini alt-istek limiti dolmadan önce ilk sırada çek
-  const [yanki, egitimStoreDergiler] = await Promise.all([
-    fetchYanki().catch((err) => {
-      console.warn('[gazeteler] yanki fetch hatasi:', err?.message)
-      return null
-    }),
-    fetchEgitimStoreDergiler().catch(() => []),
-  ])
+  let mansetler = []
+  let aksam = null, cumhuriyet = null, birgun = null, evrensel = null, sozcu = null, posta = null
+  let aydinlik = null, turkgun = null, milligazete = null, yenicag = null, sonsoz = null, fanatik = null
+  let analiz = null, anayurt = null, batmanSonsoz = null, baskent = null, gundem = null, kadikoy = null
+  let oksijen = null, tunaydin = null, agos = null, yanki = null, ankaraUlus = null, istanbulGazetesi = null
+  let guney = null, hurses = null, yeniAlanya = null, yozgatCamlik = null
+  let egeTelgraf = null, hudut = null, edirneYenigun = null, konyaYenigun = null
+  let sok = null, istiklal = null, damga = null
+  let besOcak = null, antalyaEkspres = null, korfezStar = null, telgraf = null, kesinKarar = null
+  let gunaydinAdana = null, alanyaPostasi = null, alanyaTurk = null, torosGazetesi = null
+  let afyonSehir = null, aksarayEgemen = null, antalyaKorfez = null, liderGazete = null, batmanGazetesi = null, batmanPusula = null
+  let denizliGunes = null, merhabaGazetesi = null, kastamonuIstiklal = null
+  let gazeteKayseri = null, muskaraHaber = null, urgupHaber = null, nigdeGunaydin = null
+  let buyuklimanPostasi = null, kibrisStar = null, akdenizGazetesi = null
+  let giresunOncu = null, yesilGiresun = null, giresunIleri = null
+  let hakimiyet = null, corumhaber = null
+  let somuncuDergiler = [], diyanetDergiler = [], tubitakDergiler = [], bilimkurguDergi = [], egitimStoreDergiler = [], teoriDergi = []
+  let aynenDergi = null, sehirKulturDergi = null, pttDergisi = null, yesilayDergiler = [], karanfilDergi = null
 
-  const [
-    mansetler,
-    yeniAlanya,
-    hakimiyet,
-    corumhaber,
-    tunaydin,
-    agos,
-    aksam,
-    cumhuriyet,
-    birgun,
-    evrensel,
-    sozcu,
-    posta,
-    turkiye,
-    aydinlik,
-    turkgun,
-    milligazete,
-    yenicag,
-    sonsoz,
-    fanatik,
-    analiz,
-    anayurt,
-    batmanSonsoz,
-    baskent,
-    gundem,
-    kadikoy,
-    oksijen,
-    ankaraUlus,
-    istanbulGazetesi,
-    guney,
-    hurses,
-    yozgatCamlik,
-    somuncuDergiler,
-    diyanetDergiler,
-    tubitakDergiler,
-    bilimkurguDergi,
-  ] = await batchAll([
-    () => fetchMansetler(prevMap).catch(() => []),
-    () => fetchYeniAlanya().catch(() => null),
-    () => fetchHakimiyet().catch(() => null),
-    () => fetchCorumHaber().catch(() => null),
-    () => fetchTunaydin().catch(() => null),
-    () => fetchAgos().catch(() => null),
-    () => fetchAksam().catch(() => null),
-    () => fetchCumhuriyet().catch(() => null),
-    () => fetchBirgun().catch(() => null),
-    () => fetchEvrensel().catch(() => null),
-    () => fetchSozcu().catch(() => null),
-    () => fetchPosta().catch(() => null),
-    () => fetchTurkiye().catch(() => null),
-    () => fetchAydinlik().catch(() => null),
-    () => fetchTurkgun().catch(() => null),
-    () => fetchMilliGazete().catch(() => null),
-    () => fetchYenicag().catch(() => null),
-    () => fetchSonsoz().catch(() => null),
-    () => fetchFanatik().catch(() => null),
-    () => fetchAnaliz().catch(() => null),
-    () => fetchAnayurt().catch(() => null),
-    () => fetchBatmanSonsoz().catch(() => null),
-    () => fetchBaskent().catch(() => null),
-    () => fetchGundem().catch(() => null),
-    () => fetchKadikoy().catch(() => null),
-    () => fetchOksijen(env).catch(() => null),
-    () => fetchAnkaraUlus().catch(() => null),
-    () => fetchIstanbulGazetesi().catch(() => null),
-    () => fetchGuney().catch(() => null),
-    () => fetchHurses().catch(() => null),
-    () => fetchYozgatCamlik().catch(() => null),
-    () => fetchSomuncuDergiler().catch(() => []),
-    () => fetchDiyanetDergiler().catch(() => []),
-    () => fetchTubitakDergiler().catch(() => []),
-    () => fetchBilimkurguDergisi().catch(() => []),
-  ], 6)
+  if (activeWave === 1) {
+    [
+      mansetler,
+      aksam,
+      cumhuriyet,
+      birgun,
+      evrensel,
+      sozcu,
+      posta,
+      oksijen,
+      tunaydin,
+      agos,
+    ] = await batchAll([
+      () => fetchMansetler(prevMap).catch(() => []),
+      () => fetchAksam().catch(() => null),
+      () => fetchCumhuriyet().catch(() => null),
+      () => fetchBirgun().catch(() => null),
+      () => fetchEvrensel().catch(() => null),
+      () => fetchSozcu().catch(() => null),
+      () => fetchPosta().catch(() => null),
+      () => fetchOksijen(env).catch(() => null),
+      () => fetchTunaydin().catch(() => null),
+      () => fetchAgos().catch(() => null),
+    ], 4)
+  } else if (activeWave === 2) {
+    [
+      aydinlik,
+      turkgun,
+      milligazete,
+      yenicag,
+      sonsoz,
+      fanatik,
+      analiz,
+      anayurt,
+      batmanSonsoz,
+      baskent,
+      gundem,
+      kadikoy,
+      giresunOncu,
+      yesilGiresun,
+      giresunIleri,
+    ] = await batchAll([
+      () => fetchAydinlik().catch(() => null),
+      () => fetchTurkgun().catch(() => null),
+      () => fetchMilliGazete().catch(() => null),
+      () => fetchYenicag().catch(() => null),
+      () => fetchSonsoz().catch(() => null),
+      () => fetchFanatik().catch(() => null),
+      () => fetchAnaliz().catch(() => null),
+      () => fetchAnayurt().catch(() => null),
+      () => fetchBatmanSonsoz().catch(() => null),
+      () => fetchBaskent().catch(() => null),
+      () => fetchGundem().catch(() => null),
+      () => fetchKadikoy().catch(() => null),
+      () => fetchGiresunOncu().catch(() => null),
+      () => fetchYesilGiresun().catch(() => null),
+      () => fetchGiresunIleri().catch(() => null),
+    ], 4)
+  } else if (activeWave === 3) {
+    [
+      yanki,
+      ankaraUlus,
+      istanbulGazetesi,
+      guney,
+      hurses,
+      yeniAlanya,
+      yozgatCamlik,
+      egeTelgraf,
+      hudut,
+      edirneYenigun,
+      konyaYenigun,
+      sok,
+      istiklal,
+      damga,
+      hakimiyet,
+      corumhaber,
+    ] = await batchAll([
+      () => fetchYanki().catch(() => null),
+      () => fetchAnkaraUlus().catch(() => null),
+      () => fetchIstanbulGazetesi().catch(() => null),
+      () => fetchGuney().catch(() => null),
+      () => fetchHurses().catch(() => null),
+      () => fetchYeniAlanya().catch(() => null),
+      () => fetchYozgatCamlik().catch(() => null),
+      () => fetchEgeTelgraf().catch(() => null),
+      () => fetchHudut().catch(() => null),
+      () => fetchEdirneYenigun().catch(() => null),
+      () => fetchKonyaYenigun().catch(() => null),
+      () => fetchSok().catch(() => null),
+      () => fetchIstiklal().catch(() => null),
+      () => fetchDamga().catch(() => null),
+      () => fetchHakimiyet().catch(() => null),
+      () => fetchCorumHaber().catch(() => null),
+    ], 5)
+  } else if (activeWave === 4) {
+    [
+      besOcak,
+      antalyaEkspres,
+      korfezStar,
+      telgraf,
+      kesinKarar,
+      gunaydinAdana,
+      alanyaPostasi,
+      alanyaTurk,
+      torosGazetesi,
+      egitimStoreDergiler,
+      somuncuDergiler,
+      diyanetDergiler,
+      tubitakDergiler,
+      bilimkurguDergi,
+      teoriDergi,
+    ] = await batchAll([
+      () => fetch5Ocak().catch(() => null),
+      () => fetchAntalyaEkspres().catch(() => null),
+      () => fetchKorfezStar().catch(() => null),
+      () => fetchTelgraf().catch(() => null),
+      () => fetchKesinKarar().catch(() => null),
+      () => fetchGunaydinAdana().catch(() => null),
+      () => fetchAlanyaPostasi().catch(() => null),
+      () => fetchAlanyaTurk().catch(() => null),
+      () => fetchTorosGazetesi().catch(() => null),
+      () => fetchEgitimStoreDergiler().catch(() => []),
+      () => fetchSomuncuDergiler().catch(() => []),
+      () => fetchDiyanetDergiler().catch(() => []),
+      () => fetchTubitakDergiler().catch(() => []),
+      () => fetchBilimkurguDergisi().catch(() => []),
+      () => fetchTeoriDergisi().catch(() => []),
+    ], 5)
+  } else if (activeWave === 5) {
+    [
+      afyonSehir,
+      aksarayEgemen,
+      antalyaKorfez,
+      liderGazete,
+      batmanGazetesi,
+      batmanPusula,
+      denizliGunes,
+      merhabaGazetesi,
+      kastamonuIstiklal,
+      aynenDergi,
+      sehirKulturDergi,
+      pttDergisi,
+      yesilayDergiler,
+      karanfilDergi,
+    ] = await batchAll([
+      () => fetchAfyonSehir().catch(() => null),
+      () => fetchAksarayEgemen().catch(() => null),
+      () => fetchAntalyaKorfez().catch(() => null),
+      () => fetchLiderGazete().catch(() => null),
+      () => fetchBatmanGazetesi().catch(() => null),
+      () => fetchBatmanPusula().catch(() => null),
+      () => fetchDenizliGunes().catch(() => null),
+      () => fetchMerhabaGazetesi().catch(() => null),
+      () => fetchKastamonuIstiklal().catch(() => null),
+      () => fetchAynenDergi().catch(() => null),
+      () => fetchSehirKulturSanat().catch(() => null),
+      () => fetchPttDergisi().catch(() => null),
+      () => fetchYesilayDergiler().catch(() => []),
+      () => fetchKaranfilDergi().catch(() => null),
+    ], 4)
+  } else {
+    [
+      gazeteKayseri,
+      muskaraHaber,
+      urgupHaber,
+      nigdeGunaydin,
+      buyuklimanPostasi,
+      kibrisStar,
+      akdenizGazetesi,
+    ] = await batchAll([
+      () => fetchGazeteKayseri().catch(() => null),
+      () => fetchMuskaraHaber().catch(() => null),
+      () => fetchUrgupHaber().catch(() => null),
+      () => fetchNigdeGunaydin().catch(() => null),
+      () => fetchBuyuklimanPostasi().catch(() => null),
+      () => fetchKibrisStar().catch(() => null),
+      () => fetchAkdenizGazetesi().catch(() => null),
+    ], 4)
+  }
 
   const tamSayiList = [
     aksam || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Akşam') || FALLBACK_AKSAM,
@@ -3138,7 +5930,6 @@ export async function getGazeteler(env, forceFresh = false) {
     evrensel || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Evrensel'),
     sozcu || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Sözcü'),
     posta || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Posta'),
-    turkiye || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Türkiye') || FALLBACK_TURKIYE,
     aydinlik || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Aydınlık'),
     turkgun || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Türkgün'),
     milligazete || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Milli Gazete'),
@@ -3161,38 +5952,89 @@ export async function getGazeteler(env, forceFresh = false) {
     hurses || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Hürses') || FALLBACK_HURSES,
     yeniAlanya || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Yeni Alanya'),
     yozgatCamlik || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Yozgat Çamlık'),
+    egeTelgraf || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Ege Telgraf'),
+    hudut || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Hudut'),
+    edirneYenigun || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Edirne Yenigün'),
+    konyaYenigun || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Konya Yenigün'),
+    sok || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Şok'),
+    istiklal || cachedData?.data?.tam_sayi?.find((g) => g.name === 'İstiklal'),
+    damga || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Damga'),
+    besOcak || cachedData?.data?.tam_sayi?.find((g) => g.name === '5 Ocak'),
+    antalyaEkspres || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Antalya Ekspres'),
+    korfezStar || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Körfez Star'),
+    telgraf || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Telgraf'),
+    gunaydinAdana || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Günaydın'),
+    alanyaPostasi || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Alanya Postası'),
+    alanyaTurk || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Alanya Türk'),
+    torosGazetesi || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Toros'),
+    giresunOncu || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Öncü'),
+    yesilGiresun || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Yeşil Giresun'),
+    giresunIleri || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Giresun İleri'),
     hakimiyet || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Hakimiyet'),
     (corumhaber?.pdf ? corumhaber : (cachedData?.data?.tam_sayi?.find((g) => g.name === 'Çorum Haber') || FALLBACK_CORUMHABER)),
-  ].filter((g) => g && (g.pdf || (Array.isArray(g.pages) && g.pages.length > 0)))
+    kesinKarar || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Kesin Karar'),
+    afyonSehir || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Afyon Şehir'),
+    aksarayEgemen || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Aksaray Egemen'),
+    antalyaKorfez || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Körfez Gazetesi'),
+    liderGazete || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Lider Gazetesi'),
+    batmanGazetesi || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Batman Gazetesi'),
+    batmanPusula || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Pusula Gazetesi'),
+    denizliGunes || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Denizli Güneş'),
+    merhabaGazetesi || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Merhaba Gazetesi'),
+    kastamonuIstiklal || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Kastamonu İstiklal'),
+    gazeteKayseri || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Gazete Kayseri'),
+    muskaraHaber || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Muşkara Haber'),
+    urgupHaber || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Ürgüp Haber'),
+    nigdeGunaydin || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Niğde Günaydın'),
+    buyuklimanPostasi || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Büyükliman Postası'),
+    kibrisStar || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Kıbrıs Star'),
+    akdenizGazetesi || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Akdeniz Gazetesi'),
+  ]
+    .filter((g) => g && (g.pdf || (Array.isArray(g.pages) && g.pages.length > 0)))
+    .map(sanitizeTamSayiItem)
 
-  const ybkyList = (bilimkurguDergi && bilimkurguDergi.length > 0)
-    ? bilimkurguDergi
-    : (cachedData?.data?.dergiler?.filter((d) => d.name?.includes('Bilimkurgu'))?.length
-        ? cachedData.data.dergiler.filter((d) => d.name?.includes('Bilimkurgu'))
-        : [FALLBACK_YBKY])
+  const prevDergiler = cachedData?.data?.dergiler || []
+  const wave4Dergiler = activeWave === 4
+    ? [
+        ...(somuncuDergiler.length ? somuncuDergiler : prevDergiler.filter((d) => /Somuncu/i.test(d.name))),
+        ...(diyanetDergiler.length ? diyanetDergiler : prevDergiler.filter((d) => /Diyanet|Cim|Geçerken/i.test(d.name))),
+        ...(tubitakDergiler.length ? tubitakDergiler : prevDergiler.filter((d) => /Bilim|Meraklı/i.test(d.name) && !/Bilimkurgu/i.test(d.name))),
+        ...(bilimkurguDergi.length ? bilimkurguDergi : prevDergiler.filter((d) => /Bilimkurgu/i.test(d.name))),
+        ...(teoriDergi.length ? teoriDergi : prevDergiler.filter((d) => /Teori/i.test(d.name))),
+        ...(egitimStoreDergiler.length ? egitimStoreDergiler : prevDergiler.filter((d) => /egitim\.store/i.test(d.pdf || ''))),
+      ]
+    : prevDergiler.filter((d) => !['Aynen Dergi', 'Şehir Kültür Sanat', 'PTT Dergisi', 'Yeşilay Dergisi', 'Mavi Kırlangıç', 'Karanfil Dergisi'].includes(d.name))
 
-  const dergilerList = [
-    ...(somuncuDergiler || []),
-    ...(diyanetDergiler || []),
-    ...(tubitakDergiler || []),
-    ...ybkyList,
-    ...(egitimStoreDergiler || []),
-  ].filter(Boolean)
+  const wave5Dergiler = activeWave === 5
+    ? [
+        aynenDergi || prevDergiler.find((d) => d.name === 'Aynen Dergi'),
+        sehirKulturDergi || prevDergiler.find((d) => d.name === 'Şehir Kültür Sanat'),
+        pttDergisi || prevDergiler.find((d) => d.name === 'PTT Dergisi'),
+        ...(yesilayDergiler.length
+          ? yesilayDergiler
+          : prevDergiler.filter((d) => d.name === 'Yeşilay Dergisi' || d.name === 'Mavi Kırlangıç')),
+        karanfilDergi || prevDergiler.find((d) => d.name === 'Karanfil Dergisi'),
+      ]
+    : prevDergiler.filter((d) => ['Aynen Dergi', 'Şehir Kültür Sanat', 'PTT Dergisi', 'Yeşilay Dergisi', 'Mavi Kırlangıç', 'Karanfil Dergisi'].includes(d.name))
+
+  const dergilerList = [...wave4Dergiler, ...wave5Dergiler].filter(Boolean)
 
   const payload = {
     tam_sayi: tamSayiList,
     mansetler: mansetler.length ? mansetler : (cachedData?.data?.mansetler || Object.values(FALLBACK_MANSETLER)),
-    dergiler: dergilerList.length ? dergilerList : (cachedData?.data?.dergiler || []),
+    dergiler: dergilerList.length ? dergilerList : [FALLBACK_YBKY],
     updated_at: new Date().toISOString(),
   }
 
   // D1'e kaydet
   try {
+    const nowTs = Date.now()
+    waveTimestamps[activeWave] = nowTs
     await env.DB.prepare(
       `INSERT INTO system_settings (key, value) VALUES (?, ?)
        ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
     )
-      .bind(CACHE_KEY, JSON.stringify({ timestamp: Date.now(), data: payload }))
+      .bind(CACHE_KEY, JSON.stringify({ timestamp: nowTs, lastWave: activeWave, waveTimestamps, data: payload }))
       .run()
   } catch (err) {
     console.warn('[gazeteler] onbellek yazma hatasi:', String(err?.message ?? err).slice(0, 100))
@@ -3379,5 +6221,160 @@ export async function getGztMansetler(env) {
 
   }
 
+}
+
+function parseKadrajCards(chunk) {
+  const items = []
+  const seen = new Set()
+  const cardRe = /<a[^>]+href=["']([^"']+)["'][^>]*data-hp-nph-full=["']([^"']+)["'][^>]*data-hp-nph-name=["']([^"']+)["'][^>]*>[\s\S]*?<img[^>]+src=["']([^"']+)["']/gi
+  let m
+  while ((m = cardRe.exec(chunk)) !== null) {
+    const full = m[2]
+    const name = decodeEntities(m[3]).trim()
+    const thumb = m[4]
+    if (!full || !name || seen.has(full)) continue
+    seen.add(full)
+    items.push({ name, full, thumb })
+  }
+  return items
+}
+
+function decodeEntities(str) {
+  return String(str || '')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+}
+
+/**
+ * Kadraj Dergisi / HaberPanelim üzerinden tüm ulusal gazete manşetlerini ve 81 il listesini döner.
+ */
+export async function getMansetlerIndex(env, forceFresh = false) {
+  const CACHE_KEY = 'kadraj_mansetler_index_v1'
+  const TTL_MS = 60 * 60 * 1000
+  const trDate = getTurkeyDate(0)
+  const todayIso = trDate.iso
+
+  if (!forceFresh && env?.DB) {
+    try {
+      const row = await env.DB.prepare('SELECT value FROM system_settings WHERE key = ?').bind(CACHE_KEY).first()
+      if (row?.value) {
+        const parsed = JSON.parse(row.value)
+        if (parsed.iso === todayIso && Date.now() - (parsed.ts || 0) < TTL_MS && parsed.data?.national?.length) {
+          return parsed.data
+        }
+      }
+    } catch {}
+  }
+
+  const res = await fetch('https://www.kadrajdergisi.com/gazeteler/', {
+    headers: { 'User-Agent': UA, Accept: 'text/html' },
+  })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  const html = await res.text()
+
+  const natIdx = html.indexOf('hp-nph-group--national')
+  const natChunk = natIdx >= 0 ? html.slice(natIdx) : html
+  const national = parseKadrajCards(natChunk)
+
+  const cities = []
+  const seenSlugs = new Set()
+  const optRe = /<option[^>]+value=["'](\d+)["'][^>]*data-href=["']([^"']+)["'][^>]*>([^<]+)<\/option>/gi
+  let om
+  while ((om = optRe.exec(html)) !== null) {
+    const slug = om[2].split('/').filter(Boolean).pop()
+    const name = decodeEntities(om[3]).trim()
+    if (!slug || !name || seenSlugs.has(slug)) continue
+    seenSlugs.add(slug)
+    cities.push({ id: om[1], name, slug })
+  }
+  cities.sort((a, b) => a.name.localeCompare(b.name, 'tr'))
+
+  let displayDate = formatTurkishDate(todayIso)
+  const dMatch = (national[0]?.full || '').match(/[?&]d=(\d{4})(\d{2})(\d{2})/)
+  if (dMatch) {
+    displayDate = formatTurkishDate(`${dMatch[1]}-${dMatch[2]}-${dMatch[3]}`)
+  }
+
+  const data = {
+    date: displayDate,
+    national,
+    cities,
+    updatedAt: new Date().toISOString(),
+  }
+
+  if (env?.DB && national.length > 0) {
+    try {
+      await env.DB.prepare(
+        `INSERT INTO system_settings (key, value) VALUES (?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      )
+        .bind(CACHE_KEY, JSON.stringify({ ts: Date.now(), iso: todayIso, data }))
+        .run()
+    } catch {}
+  }
+
+  return data
+}
+
+/**
+ * Seçilen ilin yerel gazete manşet kapaklarını çeker ve D1'de önbellekler.
+ */
+export async function getMansetlerCity(env, citySlug, forceFresh = false) {
+  const cleanSlug = String(citySlug || '').trim().toLowerCase()
+  if (!/^[a-z0-9-]+-yerel-gazeteleri$/.test(cleanSlug)) {
+    throw new Error('Geçersiz il kodu')
+  }
+
+  const CACHE_KEY = `kadraj_city_${cleanSlug}`
+  const TTL_MS = 60 * 60 * 1000
+  const todayIso = getTurkeyDate(0).iso
+
+  if (!forceFresh && env?.DB) {
+    try {
+      const row = await env.DB.prepare('SELECT value FROM system_settings WHERE key = ?').bind(CACHE_KEY).first()
+      if (row?.value) {
+        const parsed = JSON.parse(row.value)
+        if (parsed.iso === todayIso && Date.now() - (parsed.ts || 0) < TTL_MS && parsed.data) {
+          return parsed.data
+        }
+      }
+    } catch {}
+  }
+
+  const res = await fetch(`https://www.kadrajdergisi.com/gazeteler/${cleanSlug}`, {
+    headers: { 'User-Agent': UA, Accept: 'text/html' },
+  })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  const html = await res.text()
+
+  const localIdx = html.indexOf('hp-nph-group--local')
+  const natIdx = html.indexOf('hp-nph-group--national')
+  const localChunk = localIdx >= 0
+    ? html.slice(localIdx, natIdx > localIdx ? natIdx : undefined)
+    : ''
+  const items = localChunk ? parseKadrajCards(localChunk) : []
+  const labelM = localChunk.match(/<h3 class=["']hp-nph-label["']>([^<]+)<\/h3>/i)
+
+  const data = {
+    citySlug: cleanSlug,
+    label: labelM ? decodeEntities(labelM[1]).trim() : cleanSlug,
+    items,
+  }
+
+  if (env?.DB) {
+    try {
+      await env.DB.prepare(
+        `INSERT INTO system_settings (key, value) VALUES (?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      )
+        .bind(CACHE_KEY, JSON.stringify({ ts: Date.now(), iso: todayIso, data }))
+        .run()
+    } catch {}
+  }
+
+  return data
 }
 

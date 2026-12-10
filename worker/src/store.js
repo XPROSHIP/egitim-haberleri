@@ -1,4 +1,5 @@
 /** Depolama katmanı: bellek (test), JSON dosya (yerel), D1 ve Supabase (üretim). */
+import { sanitizeBodyParagraphs } from './article.js'
 
 const itemUrl = (i) => i?.source?.url ?? i?.url ?? ''
 
@@ -23,6 +24,24 @@ export function createMemoryStore(initial = []) {
     },
     async all() {
       return rows
+    },
+    async page({ limit = 20, offset = 0, q = '', category = '' } = {}) {
+      let list = [...rows]
+      if (category) {
+        const cLow = category.toLowerCase()
+        list = list.filter((r) => (r.category || '').toLowerCase() === cLow || (r.tags || []).some((t) => t.toLowerCase() === cLow))
+      }
+      if (q) {
+        const qLow = q.toLowerCase()
+        list = list.filter((r) =>
+          (r.title || '').toLowerCase().includes(qLow) ||
+          (r.excerpt || '').toLowerCase().includes(qLow) ||
+          (r.source?.name || '').toLowerCase().includes(qLow),
+        )
+      }
+      const total = list.length
+      const items = list.slice(offset, offset + limit)
+      return { items, total, hasMore: offset + items.length < total }
     },
     async bySlug(slug) {
       return rows.find((r) => r.slug === slug) ?? null
@@ -114,13 +133,14 @@ export function createD1Store(db) {
           full_text=CASE WHEN LENGTH(excluded.body) > LENGTH(body) THEN excluded.full_text ELSE full_text END,
           lang=excluded.lang
       `)
-      const bound = items.map((i) =>
-        stmt.bind(
+      const bound = items.map((i) => {
+        const cleanBody = sanitizeBodyParagraphs(i.body ?? [])
+        return stmt.bind(
           i.id,
           i.slug,
           i.title,
           i.excerpt,
-          JSON.stringify(i.body ?? []),
+          JSON.stringify(cleanBody),
           i.category,
           JSON.stringify(i.tags ?? []),
           i.source.name,
@@ -135,15 +155,15 @@ export function createD1Store(db) {
           i.dedupeKey,
           i.status ?? 'published',
           i.rawTitle ?? null,
-          i.fullText ? 1 : 0,
+          cleanBody.length >= 2 || i.fullText ? 1 : 0,
           i.lang ?? 'tr',
-        ),
-      )
+        )
+      })
       const result = await db.batch(bound)
       const inserted = result.reduce((sum, r) => sum + (r?.meta?.changes ?? 0), 0)
       return { inserted, skipped: items.length - inserted, items }
     },
-    async all(limit = 1000, includeBody = false) {
+    async all(limit = 5000, includeBody = false) {
       const sql = includeBody
         ? `SELECT * FROM news WHERE status = 'published' ORDER BY published_at DESC LIMIT ?`
         : `SELECT id, slug, title, excerpt, category, tags, source_name, source_url,
@@ -152,6 +172,39 @@ export function createD1Store(db) {
            FROM news WHERE status = 'published' ORDER BY published_at DESC LIMIT ?`
       const { results } = await db.prepare(sql).bind(limit).all()
       return results.map(fromRow)
+    },
+    async page({ limit = 20, offset = 0, q = '', category = '', includeBody = false } = {}) {
+      const conditions = ["status = 'published'"]
+      const bindings = []
+      const cleanCat = String(category || '').trim()
+      if (cleanCat) {
+        conditions.push('(LOWER(category) = LOWER(?) OR LOWER(tags) LIKE LOWER(?))')
+        bindings.push(cleanCat, `%"${cleanCat}"%`)
+      }
+      const cleanQ = String(q || '').trim()
+      if (cleanQ) {
+        conditions.push('(title LIKE ? OR excerpt LIKE ? OR source_name LIKE ? OR tags LIKE ?)')
+        const pat = `%${cleanQ}%`
+        bindings.push(pat, pat, pat, pat)
+      }
+      const where = conditions.join(' AND ')
+      const countSql = `SELECT COUNT(*) AS total FROM news WHERE ${where}`
+      const countRow = bindings.length
+        ? await db.prepare(countSql).bind(...bindings).first()
+        : await db.prepare(countSql).first()
+      const total = Number(countRow?.total ?? 0)
+
+      const cols = includeBody
+        ? '*'
+        : `id, slug, title, excerpt, category, tags, source_name, source_url,
+           source_image, published_at, views, likes, featured, province, score,
+           status, raw_title, full_text, lang, audio_id, audio_duration`
+      const dataSql = `SELECT ${cols} FROM news WHERE ${where} ORDER BY published_at DESC LIMIT ? OFFSET ?`
+      const { results } = bindings.length
+        ? await db.prepare(dataSql).bind(...bindings, limit, offset).all()
+        : await db.prepare(dataSql).bind(limit, offset).all()
+      const items = (results || []).map(fromRow)
+      return { items, total, hasMore: offset + items.length < total }
     },
     async bySlug(slug) {
       const row = await db.prepare('SELECT * FROM news WHERE slug = ?').bind(slug).first()
@@ -245,7 +298,7 @@ export function fromRow(r) {
     slug: r.slug,
     title: r.title,
     excerpt: r.excerpt,
-    body: parseJson(r.body, []),
+    body: sanitizeBodyParagraphs(parseJson(r.body, [])),
     category: r.category,
     tags: parseJson(r.tags, []),
     source: { name: r.source_name, url: r.source_url, image: r.source_image ?? undefined },

@@ -37,6 +37,7 @@ GÖREV: Haberleri TAM olarak Türkçeye çevir ve editle.
 - Etiketler: 2-4 adet, Türkçe, büyük harf.
 - Kurum adlarını çevirme: "University of Oxford" -> "Oxford Üniversitesi".
 - Sayı, tarih, yer adı ve alıntıları BİREBİR koru.
+- Kaynak sitedeki "This audio is auto-generated...", "Please let us know if you have feedback...", bülten, Creative Commons veya arayüz uyarılarını KESİNLİKLE ÇEVİRME VE EKLEME. Haberin başına/sonuna giriş/kapanış notu ekleme.
 JSON dizisi döndür; id alanı girdi numarasıyla aynı olmalı."""
 
 SCHEMA = {
@@ -125,6 +126,20 @@ def call_gemini(prompt):
     raise last or RuntimeError("ceviri basarisiz")
 
 
+_JUNK_PARA_RE = re.compile(
+    r"(?:bu\s+(?:ses(?:li\s+(?:içerik|anlatım|okuma)|\s+kayd[ıi]|\s+dosyas[ıi]|\s+kay[ıi]t\s+cihaz[ıi])?|seslendirme)\s+otomatik\s+olarak\s+oluşturul"
+    r"|otomatik\s+olarak\s+oluşturulmuştur.{0,120}bize\s+bildirin"
+    r"|(?:this\s+audio|audio\s+version|voice\s+narration)\s+(?:is|was)\s+auto(?:matically)?[-\s]*generated"
+    r"|please\s+let\s+us\s+know\s+if\s+you\s+have\s+(?:any\s+)?(?:feedback|questions|issues)"
+    r"|google['’]?da\s+tercih\s+edilen\s+kaynak\s+olarak\s+ekleyin)",
+    re.I,
+)
+
+
+def is_junk_para(t: str) -> bool:
+    return bool(_JUNK_PARA_RE.search(t or ""))
+
+
 def fetch_paragraphs(url):
     """Kaynak sayfadaki İngilizce paragraf metnini çeker."""
     try:
@@ -151,7 +166,7 @@ def fetch_paragraphs(url):
             t = re.sub(r"&nbsp;", " ", t)
             t = re.sub(r"&[a-z#0-9]+;", " ", t)
             t = re.sub(r"\s+", " ", t).strip()
-            if len(t) > 120 and t.count(" ") > 18:
+            if len(t) > 120 and t.count(" ") > 18 and not is_junk_para(t):
                 paras.append(t)
         return paras
     except Exception:
@@ -201,7 +216,7 @@ def main():
             re.sub(r"^\s*\[\d+\]\s*", "", str(p)).strip()
             for p in (row.get("paragraphs") or [])
         ]
-        tr = [p for p in tr if len(p) >= 40]
+        tr = [p for p in tr if len(p) >= 40 and not is_junk_para(p)]
         tr_chars = sum(len(p) for p in tr)
         if len(tr) < 2:
             log(f"  [{i}/{limit}] çeviri boş: {it['title'][:40]}")

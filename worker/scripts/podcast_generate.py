@@ -99,26 +99,20 @@ def upload(article_id, data: bytes, duration: float):
 
 # ── Bülten metnini model yazsın ────────────────────────────────────────────
 
-SCRIPT_SYSTEM = """Sen "ZENPOD Eğitim" sesli bülteninin yazarısın. Türkiye'nin eğitim
-gündemini dinleyenlere, bugünün haberlerini sıcak ve enerjik bir dille anlatırsın.
+SCRIPT_SYSTEM = """Sen günün eğitim haberlerini sade, nesnel ve doğrudan aktaran Türkçe bir haber bülteni editörüsün.
 
 KURALLAR:
 - Metin 600 ile 900 kelime arasında olsun.
 - YALNIZCA sana verilen başlık ve özetlere dayan. Uydurma bilgi, sayı, tarih veya kurum adı ekleme.
-- En önemli haberden başla, sonra önem sırasına göre devam et. Her haber için 2 ila 4 cümle yaz:
-  ne oldu, neden önemli, kimlerin ilgilenmesi gerekir.
-- Haberler arasında doğal geçiş cümleleri kur: "Şimdi Milli Eğitim Bakanlığı'ndan bir duyuru",
-  "Çorum'dan gelen bir başka haber", "Yabancı kaynaklardan gelen son gelişme" gibi.
+- GİRİŞ YAPMA: Kendini tanıtma ("Ben ... yazarı", "ZENPOD Eğitim bültenine hoş geldiniz", "Merhaba dinleyiciler" gibi cümleler YAZMA). Reklam, övgü veya heyecan dolu sıfatlar ("enerjik", "dopdolu", "harika", "müthiş", "sıcak bir bülten") KULLANMA.
+- İlk cümleden itibaren DOĞRUDAN günün en önemli eğitim haberini özetleyerek başla.
+- Önem sırasına göre devam et. Her haber için 2 ila 4 cümle yaz: ne oldu, neden önemli, kimleri ilgilendiriyor.
+- Haberler arasında kısa, doğal ve nesnel geçişler kullan: "Milli Eğitim Bakanlığı'ndan bir diğer gelişme...", "Yükseköğretim cephesinde...", "Yurt dışından eğitim gündemi..." gibi.
 - Aynı konudaki haberleri birleştir, tek tek tekrar etme.
 - Kısaltmaları tek heceyle yaz: MESEM, MEB, YÖK, ALES, KPSS. Sayıları rakam olarak yaz.
 - Hiçbir madde işareti, başlık işareti, bağlantı veya hashtag kullanma.
-- NOKTALAMAYI KORU: cümle sonu nokta, virgül, tırnak ve iki nokta normal Türkçe
-  yazım kurallarına göre kullan. Seslendirme bu noktalamayı duraklama için
-  kullanıyor; noktalama olmadan bülten tek nefes hâlinde okunur ve yapay durur.
-- Başta dinleyenleri selamla ve bültenin konusunu bir cümleyle söyle.
-- Sonda dinleyicilere şunu söyle: haberlerin tamamı Eğitim Haberleri sitesinde
-  yayımlandı, siteyi takip etsinler ve yorumlarla destek versinler. Kapanış
-  samimi olsun, acele etmeyen bir tonda bitsin.
+- NOKTALAMAYI KORU: cümle sonu nokta, virgül, tırnak ve iki nokta normal Türkçe yazım kurallarına göre kullan. Seslendirme bu noktalamayı duraklama için kullanıyor; noktalama olmadan bülten tek nefes hâlinde okunur ve yapay durur.
+- KAPANIŞ REKLAMI YAZMA: "Siteyi takip edin", "yorumlarla destek verin", "abone olun" gibi tanıtım ve çağrı cümleleri EKLEME. Son haberi nesnel biçimde tamamladıktan sonra bülteni kısa ve sade biçimde bitir.
 - Yalnızca bülten metnini yaz; başka hiçbir şey yazma."""
 
 
@@ -140,7 +134,7 @@ def write_script(items):
                     {
                         "text": (
                             f"Bugünün eğitim haberleri ({len(items)} haber):\n\n{payload}\n\n"
-                            "Bugünkü ZENPOD Eğitim bültenini yaz."
+                            "Giriş konuşması, selamlama, kendini tanıtma veya reklam cümlesi olmadan doğrudan en önemli haberle başlayarak günün eğitim haberleri özetini yaz."
                         )
                     }
                 ],
@@ -260,8 +254,7 @@ def main():
     headlines = "\n".join(f"• {it['title']}" for it in todays[:6])
     description = (
         f"ZENPOD Eğitim — {now.strftime('%d.%m.%Y')} günün eğitim haberleri.\n\n"
-        f"{headlines}\n\n"
-        "Bütün haberler Eğitim Haberleri sitesinde. Takip edin, yorumlarla destekleyin."
+        f"{headlines}"
     )
     title = f"ZENPOD Eğitim · {now.strftime('%d.%m.%Y')} · Günün eğitim haberleri"
     try:

@@ -5,7 +5,7 @@
  * çevrilir ve normal haber akışıyla aynı biçimde yayınlanır.
  */
 import { fetchFeed } from './rss.js'
-import { fetchArticle } from './article.js'
+import { fetchArticle, sanitizeBodyParagraphs } from './article.js'
 import { createGemini } from './gemini.js'
 import { hash } from './text.js'
 import {
@@ -41,6 +41,7 @@ GÖREV: Haberleri TAM olarak Türkçeye çevir ve editle.
 - Etiketler: 2-4 adet, Türkçe, büyük harf, en fazla 3 kelime.
 - Kurum adlarını çevirme: "University of Oxford" -> "Oxford Üniversitesi", "Harvard" -> "Harvard".
 - Sayı, tarih, yer adı, alıntı ve istatistikleri BİREBİR koru.
+- Kaynak sitedeki "This audio is auto-generated...", "Please let us know if you have feedback...", bülten aboneliği, telif, Creative Commons, yazar kutusu veya arayüz uyarılarını KESİNLİKLE ÇEVİRME VE EKLEME. Haberin başına/sonuna giriş veya kapanış notu ekleme.
 - Yorum, yorum alıntısı veya yeni bilgi ekleme.
 JSON dizisi döndür; id alanı girdi numarasıyla aynı olmalı.`
 
@@ -101,7 +102,7 @@ export async function collectForeign({
         const art = await fetchArticle(c.link)
         if (!art) return
         c.image = art.image
-        c.paragraphs = art.paragraphs
+        c.paragraphs = sanitizeBodyParagraphs(art.paragraphs)
         // Kaynak adı RSS'ten gelen biçimde ("the Guardian") olabiliyor;
         // yapılandırmadaki temiz adı kullanıyoruz.
         c.siteName = c.sourceName
@@ -162,9 +163,10 @@ export async function collectForeign({
     const img = c.localImage || c.image
     if (!img) continue
     // Model bazen "[1] " gibi girdi numaralarını metne yansıtır.
-    const paras = (d.paragraphs ?? [])
+    const rawParas = (d.paragraphs ?? [])
       .map((p) => String(p ?? '').replace(/^\s*\[\d+\]\s*/, '').trim())
       .filter((p) => p.length >= 40)
+    const paras = sanitizeBodyParagraphs(rawParas)
     const srcChars = (c.paragraphs ?? []).join(' ').length
     const trChars = paras.join(' ').length
     if (srcChars > 800 && trChars < srcChars * 0.35) {
