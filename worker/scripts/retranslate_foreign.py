@@ -127,7 +127,7 @@ def call_gemini(prompt):
 
 
 _JUNK_PARA_RE = re.compile(
-    r"(?:bu\s+(?:ses(?:li\s+(?:içerik|anlatım|okuma)|\s+kayd[ıi]|\s+dosyas[ıi]|\s+kay[ıi]t\s+cihaz[ıi])?|seslendirme)\s+otomatik\s+olarak\s+oluşturul"
+    r"(?:bu\s+(?:ses(?:li)?\s+(?:içeriği|içerik|anlatım|okuma)|ses\s+kayd[ıi]|ses\s+dosyas[ıi]|ses\s+kay[ıi]t\s+cihaz[ıi]|ses|seslendirme)\s+otomatik\s+olarak\s+oluşturul"
     r"|otomatik\s+olarak\s+oluşturulmuştur.{0,120}bize\s+bildirin"
     r"|(?:this\s+audio|audio\s+version|voice\s+narration)\s+(?:is|was)\s+auto(?:matically)?[-\s]*generated"
     r"|please\s+let\s+us\s+know\s+if\s+you\s+have\s+(?:any\s+)?(?:feedback|questions|issues)"

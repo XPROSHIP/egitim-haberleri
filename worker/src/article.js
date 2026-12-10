@@ -86,12 +86,12 @@ const BOILERPLATE_TEXT = [
   /hak\s+odaklı,\s*çok\s+sesli,\s*bağımsız\s+gazeteciliği\s+güçlendirmek/i,
   /bağımsız\s+gazeteciliği\s+güçlendirelim/i,
   /^(?:##?\s*)?gazete\s+pencere\s*[-–—:]?\s*$/i,
-  /^bu\s+(?:ses(?:li\s+(?:içerik|anlatım|okuma)|\s+kayd[ıi]|\s+dosyas[ıi]|\s+kay[ıi]t\s+cihaz[ıi])?|seslendirme)\s+otomatik\s+olarak\s+oluşturul/i,
+  /^bu\s+(?:ses(?:li)?\s+(?:içeriği|içerik|anlatım|okuma)|\s*ses\s+kayd[ıi]|\s*ses\s+dosyas[ıi]|\s*ses\s+kay[ıi]t\s+cihaz[ıi]|ses\b|seslendirme)\s+otomatik\s+olarak\s+oluşturul/i,
   /otomatik\s+olarak\s+oluşturulmuştur\b[\s\S]{0,120}\bbize\s+bildirin/i,
   /(?:this\s+audio|audio\s+version|voice\s+narration)\s+(?:is|was)\s+auto(?:matically)?[-\s]*generated/i,
   /(?:lütfen\s+)?(?:herhangi\s+bir\s+)?(?:sorun(?:la\s+karşılaşırsanız|\s+yaşarsanız|\s+varsa|\s+fark\s+ederseniz)?|sorunuz|hata|geri\s+bildiriminiz|iletmek\s+istediğiniz\s+bir\s+konu)[^.]{0,60}bize\s+bildirin/i,
   /please\s+let\s+us\s+know\s+if\s+you\s+have\s+(?:any\s+)?(?:feedback|questions|issues)/i,
-  /^google['’]?da\s+tercih\s+edilen\s+kaynak\s+olarak\s+ekleyin/i,
+  /google['’]?da\s+tercih\s+edilen\s+kaynak\s+olarak\s+ekleyin/i,
   /^(?:##\s*)?haberin\s+devamı\s*$/i,
   /^e-?posta\s+adresinle\s+şifresiz\s+giriş\s+yapabilirsin/i,
   /türkiye['’]?den\s+ve\s+dünya['’]?dan\s+son\s+dakika\s+haberler/i,
@@ -330,7 +330,7 @@ const JUNK_FRAGMENT_RE =
   /Related Nodes field|stroke-width=|fill-rule=|data:image\/|<img\b|<svg\b|<path\b|class=["']lazy|data-src=["']https?:|viewBox=|xmlns=|^https?:\/\/\S+$/i
 
 const INLINE_DISCLAIMER_RE = [
-  /Bu\s+(?:ses(?:li\s+(?:içerik|anlatım|okuma)|\s+kayd[ıi]|\s+dosyas[ıi]|\s+kay[ıi]t\s+cihaz[ıi])?|seslendirme)\s+otomatik\s+olarak\s+oluşturulmuştur\.?\s*/gi,
+  /Bu\s+(?:ses(?:li)?\s+(?:içeriği|içerik|anlatım|okuma)|\s*ses\s+kayd[ıi]|\s*ses\s+dosyas[ıi]|\s*ses\s+kay[ıi]t\s+cihaz[ıi]|ses\b|seslendirme)\s+otomatik\s+olarak\s+oluşturulmuştur\.?\s*/gi,
   /(?:Lütfen\s+)?(?:(?:herhangi\s+bir|bir)\s+)?(?:sorun(?:la\s+karşılaşırsanız|\s+yaşarsanız|\s+varsa|\s+fark\s+ederseniz)?|sorunuz|hata(?:\s+durumunda|\s+fark\s+ederseniz)?|geri\s+bildiriminiz|bize\s+iletmek\s+istediğiniz\s+bir\s+konu)(?:\s+(?:varsa|olursa|halinde))?\s*(?:lütfen\s+)?bize\s+bildirin\.?\s*/gi,
   /(?:This\s+audio|Audio\s+version|Voice\s+narration)\s+(?:is|was)\s+auto(?:matically)?[-\s]*generated\.?\s*/gi,
   /Please\s+let\s+us\s+know\s+if\s+you\s+have\s+(?:any\s+)?(?:feedback|questions|issues)\.?\s*/gi,

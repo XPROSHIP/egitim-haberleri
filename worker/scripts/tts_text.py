@@ -120,7 +120,7 @@ def _strip_markup(text: str) -> str:
     text = html.unescape(text)
     # Otomatik oluşturulmuş sesli içerik / geri bildirim bildirimleri asla okunmaz
     text = re.sub(
-        r"Bu\s+(?:ses(?:li\s+(?:içerik|anlatım|okuma)|\s+kayd[ıi]|\s+dosyas[ıi]|\s+kay[ıi]t\s+cihaz[ıi])?|seslendirme)\s+otomatik\s+olarak\s+oluşturulmuştur\.?\s*",
+        r"Bu\s+(?:ses(?:li)?\s+(?:içeriği|içerik|anlatım|okuma)|ses\s+kayd[ıi]|ses\s+dosyas[ıi]|ses\s+kay[ıi]t\s+cihaz[ıi]|ses|seslendirme)\s+otomatik\s+olarak\s+oluşturulmuştur\.?\s*",
         " ",
         text,
         flags=re.I,
