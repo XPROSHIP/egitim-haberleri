@@ -413,6 +413,11 @@ export function FlipbookModal({
       host.innerHTML = ''
       pageDomRef.current.clear()
 
+      // ÖNEMLİ: PageFlip.destroy() kendine verilen blok elemanını DOM'dan siler (this.block.remove()).
+      // React'in bookHostRef elemanını kaybetmemek için her seferinde taze bir alt sarmalayıcı oluşturuyoruz!
+      const mountEl = document.createElement('div')
+      host.appendChild(mountEl)
+
       let pageH = stageH
       let pageW = Math.round(pageH * aspectRatio)
       if (isMobile) {
@@ -481,12 +486,12 @@ export function FlipbookModal({
 
         pageEl.appendChild(img)
         pageEl.appendChild(spineShadow)
-        host.appendChild(pageEl)
+        mountEl.appendChild(pageEl)
         pageNodes.push(pageEl)
         pageDomRef.current.set(i, { img, spin })
       }
 
-      const pf = new PageFlip(host, {
+      const pf = new PageFlip(mountEl, {
         width: pageW,
         height: pageH,
         size: 'fixed',
@@ -511,6 +516,18 @@ export function FlipbookModal({
       })
 
       pf.loadFromHTML(pageNodes)
+      // page-flip showCover:true ayarı ilk ve son sayfayı otomatik "hard" yapar;
+      // gazete deneyimi için tüm sayfaları tekrar "soft" yumuşak kağıt yapıyoruz.
+      try {
+        const pfAny = pf as unknown as {
+          getPageCount?: () => number
+          getPage?: (idx: number) => { setDensity?: (d: string) => void } | undefined
+        }
+        const pageCount = pfAny.getPageCount?.() ?? 0
+        for (let i = 0; i < pageCount; i++) {
+          pfAny.getPage?.(i)?.setDensity?.('soft')
+        }
+      } catch {}
       pf.on('flip', (e: any) => {
         const idx = typeof e?.data === 'number' ? e.data : 0
         setCurrentPage(idx)
