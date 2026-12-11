@@ -32,6 +32,7 @@ export async function renderPdfFirstPageUrl(pdfUrl: string, targetWidth = 520): 
       }
       const loadingTask = pdfjs.getDocument({
         url: pdfUrl,
+        wasmUrl: '/pdfjs-wasm/',
         disableAutoFetch: true,
         disableStream: false,
         rangeChunkSize: 131072,
@@ -80,7 +81,10 @@ export async function renderPdfFileFirstPageToPngBlob(file: File, targetWidth = 
       pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
     }
     const buf = await file.arrayBuffer()
-    const loadingTask = pdfjs.getDocument({ data: new Uint8Array(buf) })
+    const loadingTask = pdfjs.getDocument({
+      data: new Uint8Array(buf),
+      wasmUrl: '/pdfjs-wasm/',
+    })
     const pdf = await loadingTask.promise
     try {
       const page = await pdf.getPage(1)

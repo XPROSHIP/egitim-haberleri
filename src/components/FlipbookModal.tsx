@@ -41,8 +41,8 @@ function buildProxiedImageUrl(rawUrl: string): string {
 
 function applyRubberBand(val: number, maxAbs: number): number {
   if (maxAbs <= 0) return val * 0.22
-  if (val > maxAbs) return maxAbs + (val - maxAbs) * 0.25
-  if (val < -maxAbs) return -maxAbs + (val + maxAbs) * 0.25
+  if (val > maxAbs) return maxAbs + (val - maxAbs) * 0.24
+  if (val < -maxAbs) return -maxAbs + (val + maxAbs) * 0.24
   return val
 }
 
@@ -66,12 +66,15 @@ export function FlipbookModal({
   const pdfDocRef = useRef<any>(null)
   const pdfLoadingTaskRef = useRef<any>(null)
 
-  // Sayfa görsel önbellekleri: standart + yüksek çözünürlüklü (HD zoom)
+  // Doğrudan DOM düğüm referansları (PageFlip sayfaları sanallaştırsa bile kaybolmaz!)
+  const pageDomRef = useRef<Map<number, { img: HTMLImageElement; spin: HTMLElement | null }>>(new Map())
   const renderedUrlsRef = useRef<Map<number, string>>(new Map())
   const renderedHeightRef = useRef<Map<number, number>>(new Map())
   const renderingSetRef = useRef<Set<string>>(new Set())
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const bookSizeRef = useRef<{ w: number; h: number }>({ w: 900, h: 640 })
+  const lastStageSizeRef = useRef<{ w: number; h: number }>({ w: 0, h: 0 })
+  const lastWheelFlipMsRef = useRef<number>(0)
 
   const [totalPages, setTotalPages] = useState<number>(() => source.pages?.length || 0)
   const [currentPage, setCurrentPage] = useState<number>(0)
@@ -81,7 +84,7 @@ export function FlipbookModal({
   const [isMobile, setIsMobile] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth < 768 : false,
   )
-  const [viewportTick, setViewportTick] = useState<number>(0)
+  const [stageLayoutTick, setStageLayoutTick] = useState<number>(0)
   const [soundOn, setSoundOn] = useState<boolean>(true)
   const [isFullscreen, setIsFullscreen] = useState<boolean>(() =>
     typeof document !== 'undefined' ? Boolean(document.fullscreenElement) : false,
@@ -101,17 +104,17 @@ export function FlipbookModal({
   const currentPageRef = useRef(currentPage)
   currentPageRef.current = currentPage
 
-  // Panning + köşe/kenar sürükleme takibi
   const isPanningRef = useRef(false)
   const panStartRef = useRef({ x: 0, y: 0, origX: 0, origY: 0 })
-  const downInfoRef = useRef<{ x: number; y: number; inEdge: boolean; moved: boolean }>({
-    x: 0,
-    y: 0,
-    inEdge: false,
-    moved: false,
-  })
 
   const isImageMode = Boolean(source.pages && source.pages.length > 0 && !source.pdfUrl)
+
+  const handleClose = useCallback(() => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => {})
+    }
+    onClose()
+  }, [onClose])
 
   const playFlipSound = useCallback(() => {
     if (!soundOnRef.current) return
@@ -126,66 +129,70 @@ export function FlipbookModal({
     } catch {}
   }, [])
 
-  const getPanBounds = useCallback((z: number) => {
-    const stage = stageRef.current
-    if (!stage || z <= 1.01) return { maxX: 0, maxY: 0 }
-    const stageW = stage.clientWidth
-    const stageH = stage.clientHeight
-    // Kapak (tek sayfa) veya açık 2'li sayfa genişliğini hesaba kat
-    const isSingle = isMobile || currentPageRef.current === 0 || currentPageRef.current >= totalPages - 1
-    const visibleBookW = isSingle ? bookSizeRef.current.w * (isMobile ? 1 : 0.55) : bookSizeRef.current.w
-    const visibleBookH = bookSizeRef.current.h
-    const scaledW = visibleBookW * z
-    const scaledH = visibleBookH * z
-    return {
-      maxX: Math.max(0, (scaledW - stageW) / 2 + 24),
-      maxY: Math.max(0, (scaledH - stageH) / 2 + 24),
-    }
-  }, [isMobile, totalPages])
+  const getPanBounds = useCallback(
+    (z: number) => {
+      const stage = stageRef.current
+      if (!stage || z <= 1.01) return { maxX: 0, maxY: 0 }
+      const stageW = stage.clientWidth
+      const stageH = stage.clientHeight
+      const isSingle = isMobile || currentPageRef.current === 0 || currentPageRef.current >= totalPages - 1
+      const visibleBookW = isSingle ? bookSizeRef.current.w * (isMobile ? 1 : 0.55) : bookSizeRef.current.w
+      const visibleBookH = bookSizeRef.current.h
+      const scaledW = visibleBookW * z
+      const scaledH = visibleBookH * z
+      return {
+        maxX: Math.max(0, (scaledW - stageW) / 2 + 18),
+        maxY: Math.max(0, (scaledH - stageH) / 2 + 18),
+      }
+    },
+    [isMobile, totalPages],
+  )
 
   const clampPanWithSpring = useCallback(
     (targetZoom: number, rawX: number, rawY: number, animate = true) => {
       const { maxX, maxY } = getPanBounds(targetZoom)
-      const cx = clampVal(rawX, maxX)
-      const cy = clampVal(rawY, maxY)
       setIsSpringing(animate)
-      setPan({ x: cx, y: cy })
+      setPan({ x: clampVal(rawX, maxX), y: clampVal(rawY, maxY) })
     },
     [getPanBounds],
   )
 
-  // Ekran boyutu / tam ekran geçişinde kitabı yeniden boyutlandır
+  // Yalnızca anlamlı pencere boyutu değişikliklerinde kitabı yeniden ölçekle (tam ekran açılışında gereksiz sıfırlama yapma!)
   useEffect(() => {
     let timer: number | null = null
-    const onResize = () => {
+    const checkResize = () => {
       setIsMobile(window.innerWidth < 768)
-      if (timer) window.clearTimeout(timer)
-      timer = window.setTimeout(() => setViewportTick((t) => t + 1), 160)
+      const stage = stageRef.current
+      if (!stage) return
+      const w = stage.clientWidth
+      const h = stage.clientHeight
+      const dw = Math.abs(w - lastStageSizeRef.current.w)
+      const dh = Math.abs(h - lastStageSizeRef.current.h)
+      if (w > 120 && h > 120 && (dw > 60 || dh > 60)) {
+        if (timer) window.clearTimeout(timer)
+        timer = window.setTimeout(() => setStageLayoutTick((t) => t + 1), 160)
+      }
     }
     const onFs = () => {
       setIsFullscreen(Boolean(document.fullscreenElement))
-      if (timer) window.clearTimeout(timer)
-      timer = window.setTimeout(() => setViewportTick((t) => t + 1), 120)
+      checkResize()
     }
-    window.addEventListener('resize', onResize)
+    window.addEventListener('resize', checkResize)
     document.addEventListener('fullscreenchange', onFs)
     return () => {
       if (timer) window.clearTimeout(timer)
-      window.removeEventListener('resize', onResize)
+      window.removeEventListener('resize', checkResize)
       document.removeEventListener('fullscreenchange', onFs)
     }
   }, [])
 
-  // Klavye kısayolları ve çıkış temizliği
+  // Klavye kısayolları ve body scroll kilidi
   useEffect(() => {
     const prevOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (document.fullscreenElement) {
-          void document.exitFullscreen().catch(() => {})
-        }
-        onClose()
+        handleClose()
       } else if (e.key === 'ArrowRight') {
         e.preventDefault()
         flipRef.current?.flipNext()
@@ -193,7 +200,11 @@ export function FlipbookModal({
         e.preventDefault()
         flipRef.current?.flipPrev()
       } else if (e.key === '+' || e.key === '=') {
-        setZoom((z) => Math.min(3.5, +(z + 0.35).toFixed(2)))
+        setZoom((z) => {
+          const next = Math.min(3.5, +(z + 0.35).toFixed(2))
+          clampPanWithSpring(next, panRef.current.x, panRef.current.y, true)
+          return next
+        })
       } else if (e.key === '-') {
         setZoom((z) => {
           const next = Math.max(1, +(z - 0.35).toFixed(2))
@@ -206,14 +217,11 @@ export function FlipbookModal({
     return () => {
       document.body.style.overflow = prevOverflow
       window.removeEventListener('keydown', onKey)
-      if (document.fullscreenElement) {
-        void document.exitFullscreen().catch(() => {})
-      }
     }
-  }, [onClose, clampPanWithSpring])
+  }, [handleClose, clampPanWithSpring])
 
-  // PDF sayfasını hedef piksel yüksekliğinde (standart veya HD zoom) çizip img'e uygula
-  const renderPdfPage = useCallback(async (pageIdx0: number, desiredHeight = 1450) => {
+  // PDF sayfasını OpenJPEG WASM destekli yüksek çözünürlükle çiz ve doğrudan DOM img elemanına yaz
+  const renderPdfPage = useCallback(async (pageIdx0: number, desiredHeight = 1500) => {
     const pdf = pdfDocRef.current
     if (!pdf || pageIdx0 < 0 || pageIdx0 >= pdf.numPages) return
     const existingH = renderedHeightRef.current.get(pageIdx0) || 0
@@ -226,7 +234,7 @@ export function FlipbookModal({
     try {
       const page = await pdf.getPage(pageIdx0 + 1)
       const baseVp = page.getViewport({ scale: 1 })
-      const clampedH = Math.min(3400, Math.max(1050, desiredHeight))
+      const clampedH = Math.min(3400, Math.max(1100, desiredHeight))
       const scale = Math.min(3.6, Math.max(1.0, clampedH / Math.max(1, baseVp.height)))
       const vp = page.getViewport({ scale })
 
@@ -239,7 +247,7 @@ export function FlipbookModal({
       ctx.fillRect(0, 0, canvas.width, canvas.height)
       await page.render({ canvasContext: ctx, viewport: vp, canvas }).promise
 
-      const quality = desiredHeight > 1900 ? 0.94 : 0.89
+      const quality = desiredHeight > 1900 ? 0.94 : 0.9
       const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/jpeg', quality))
       if (!blob) return
       const objUrl = URL.createObjectURL(blob)
@@ -248,18 +256,14 @@ export function FlipbookModal({
       renderedUrlsRef.current.set(pageIdx0, objUrl)
       renderedHeightRef.current.set(pageIdx0, clampedH)
 
-      const host = bookHostRef.current
-      if (host) {
-        const img = host.querySelector(`img[data-fb-page="${pageIdx0}"]`) as HTMLImageElement | null
-        const spinner = host.querySelector(`[data-fb-spin="${pageIdx0}"]`) as HTMLElement | null
-        if (img) {
-          img.src = objUrl
-          img.style.opacity = '1'
-        }
-        if (spinner) spinner.style.display = 'none'
+      const dom = pageDomRef.current.get(pageIdx0)
+      if (dom) {
+        dom.img.src = objUrl
+        dom.img.style.opacity = '1'
+        if (dom.spin) dom.spin.style.display = 'none'
       }
       if (prevUrl) {
-        window.setTimeout(() => URL.revokeObjectURL(prevUrl), 400)
+        window.setTimeout(() => URL.revokeObjectURL(prevUrl), 500)
       }
       if (existingH === 0) setThumbVersion((v) => v + 1)
     } catch {
@@ -272,7 +276,7 @@ export function FlipbookModal({
   const warmPagesAround = useCallback(
     (centerIdx: number, count: number) => {
       if (isImageMode) return
-      const baseH = window.innerWidth < 768 ? 1250 : 1550
+      const baseH = window.innerWidth < 768 ? 1300 : 1550
       const targets = [centerIdx, centerIdx + 1, centerIdx + 2, centerIdx - 1, centerIdx + 3]
       for (const idx of targets) {
         if (idx >= 0 && idx < count) {
@@ -283,16 +287,16 @@ export function FlipbookModal({
     [isImageMode, renderPdfPage],
   )
 
-  // Zoom yapıldığında görünen sayfaları GERÇEK HD PDF çözünürlüğünde (3200px'e kadar) yeniden çiz!
+  // Zoom yapıldığında aktif sayfaları GERÇEK HD çözünürlükle yeniden çiz (bozulmayan netlik!)
   useEffect(() => {
     if (isImageMode || loading || loadError || totalPages <= 0 || zoom <= 1.15) return
     const timer = window.setTimeout(() => {
-      const targetH = Math.min(3400, Math.round(1450 * zoom))
+      const targetH = Math.min(3400, Math.round(1500 * zoom))
       void renderPdfPage(currentPage, targetH)
       if (!isMobile && currentPage > 0 && currentPage + 1 < totalPages) {
         void renderPdfPage(currentPage + 1, targetH)
       }
-    }, 150)
+    }, 140)
     return () => window.clearTimeout(timer)
   }, [zoom, currentPage, isMobile, isImageMode, loading, loadError, totalPages, renderPdfPage])
 
@@ -305,7 +309,6 @@ export function FlipbookModal({
 
     if (isImageMode && source.pages) {
       setTotalPages(source.pages.length)
-      // İlk görselin gerçek en-boy oranını ölç (ör. Yeni Şafak 1858x3000 -> 0.619)
       const firstImgUrl = source.pages[0]?.img || source.pages[0]?.thumb || ''
       if (firstImgUrl) {
         const probe = new Image()
@@ -335,6 +338,7 @@ export function FlipbookModal({
         const proxied = buildProxiedPdfUrl(source.pdfUrl!)
         const task = pdfjs.getDocument({
           url: proxied,
+          wasmUrl: '/pdfjs-wasm/',
           disableAutoFetch: true,
           disableStream: false,
           rangeChunkSize: 65536 * 2,
@@ -379,144 +383,156 @@ export function FlipbookModal({
       renderedUrlsRef.current.clear()
       renderedHeightRef.current.clear()
       renderingSetRef.current.clear()
+      pageDomRef.current.clear()
     }
   }, [isImageMode, source.pdfUrl, source.pages])
 
-  // PageFlip motorunu oluştur — TÜM sayfalar yumuşak kağıt (`soft`), sert kapak YOK!
+  // PageFlip motorunu kur — 1 frame sonra sahne kesin boyutunu alınca başlat (boş ekran riskini sıfırlar!)
   useEffect(() => {
     if (loading || loadError || totalPages <= 0) return
-    const host = bookHostRef.current
-    const stage = stageRef.current
-    if (!host || !stage) return
+    let disposed = false
 
-    const savedPage = currentPageRef.current
+    const rafId = window.requestAnimationFrame(() => {
+      if (disposed) return
+      const host = bookHostRef.current
+      const stage = stageRef.current
+      if (!host || !stage) return
 
-    if (flipRef.current) {
-      try {
-        flipRef.current.destroy()
-      } catch {}
-      flipRef.current = null
-    }
-    host.innerHTML = ''
+      const stageW = Math.max(300, (stage.clientWidth || window.innerWidth) - (isMobile ? 14 : 90))
+      const stageH = Math.max(320, (stage.clientHeight || window.innerHeight - 96) - (isMobile ? 14 : 24))
+      lastStageSizeRef.current = { w: stage.clientWidth, h: stage.clientHeight }
 
-    const stageW = Math.max(300, stage.clientWidth - (isMobile ? 14 : 64))
-    const stageH = Math.max(320, stage.clientHeight - (isMobile ? 16 : 26))
+      const savedPage = currentPageRef.current
 
-    let pageH = stageH
-    let pageW = Math.round(pageH * aspectRatio)
-    if (isMobile) {
-      if (pageW > stageW) {
-        pageW = stageW
-        pageH = Math.round(pageW / aspectRatio)
+      if (flipRef.current) {
+        try {
+          flipRef.current.destroy()
+        } catch {}
+        flipRef.current = null
       }
-    } else {
-      if (pageW * 2 > stageW) {
-        pageW = Math.floor(stageW / 2)
-        pageH = Math.round(pageW / aspectRatio)
-      }
-    }
+      host.innerHTML = ''
+      pageDomRef.current.clear()
 
-    bookSizeRef.current = { w: isMobile ? pageW : pageW * 2, h: pageH }
-
-    const pageNodes: HTMLElement[] = []
-    for (let i = 0; i < totalPages; i++) {
-      const pageEl = document.createElement('div')
-      pageEl.className = 'zen-fb-page'
-      // Tüm sayfalar (ilk ve son dahil) yumuşak gazete kağıdı — sert kapak değil!
-      pageEl.setAttribute('data-density', 'soft')
-      pageEl.style.cssText =
-        'position:relative;width:100%;height:100%;background:#fbfaf6;overflow:hidden;user-select:none;-webkit-user-select:none;'
-
-      const img = document.createElement('img')
-      img.setAttribute('data-fb-page', String(i))
-      img.alt = `${source.title} Sayfa ${i + 1}`
-      img.draggable = false
-      img.style.cssText =
-        'width:100%;height:100%;object-fit:contain;display:block;background:#fbfaf6;transition:opacity 180ms ease;image-rendering:auto;'
-
-      if (isImageMode && source.pages) {
-        const raw = source.pages[i]?.img || source.pages[i]?.thumb || ''
-        img.src = raw
-        img.loading = i <= 3 ? 'eager' : 'lazy'
-        img.onerror = () => {
-          if (!img.dataset.proxied && raw) {
-            img.dataset.proxied = '1'
-            img.src = buildProxiedImageUrl(raw)
-          }
+      let pageH = stageH
+      let pageW = Math.round(pageH * aspectRatio)
+      if (isMobile) {
+        if (pageW > stageW) {
+          pageW = stageW
+          pageH = Math.round(pageW / aspectRatio)
         }
       } else {
-        const cached = renderedUrlsRef.current.get(i)
-        if (cached) {
-          img.src = cached
-          img.style.opacity = '1'
-        } else {
-          img.style.opacity = '0'
-          const spin = document.createElement('div')
-          spin.setAttribute('data-fb-spin', String(i))
-          spin.style.cssText =
-            'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#f2eee6;color:#6b6358;font-size:12px;font-weight:600;'
-          spin.innerHTML = `<div style="width:24px;height:24px;border:2.5px solid #c9973f;border-top-color:transparent;border-radius:9999px;animation:spin 0.8s linear infinite;"></div><span>Sayfa ${i + 1}</span>`
-          pageEl.appendChild(spin)
+        if (pageW * 2 > stageW) {
+          pageW = Math.floor(stageW / 2)
+          pageH = Math.round(pageW / aspectRatio)
         }
       }
 
-      // Gazete orta katlama gölgesi (gerçek dergi/gazete derinliği)
-      const spineShadow = document.createElement('div')
-      spineShadow.style.cssText =
-        i % 2 === 1
-          ? 'pointer-events:none;position:absolute;top:0;bottom:0;right:0;width:34px;background:linear-gradient(to left, rgba(0,0,0,0.26), rgba(0,0,0,0.08) 42%, transparent);'
-          : i > 0
-            ? 'pointer-events:none;position:absolute;top:0;bottom:0;left:0;width:34px;background:linear-gradient(to right, rgba(0,0,0,0.26), rgba(0,0,0,0.08) 42%, transparent);'
-            : 'pointer-events:none;position:absolute;top:0;bottom:0;left:0;width:14px;background:linear-gradient(to right, rgba(0,0,0,0.16), transparent);'
+      bookSizeRef.current = { w: isMobile ? pageW : pageW * 2, h: pageH }
 
-      pageEl.appendChild(img)
-      pageEl.appendChild(spineShadow)
-      host.appendChild(pageEl)
-      pageNodes.push(pageEl)
-    }
+      const pageNodes: HTMLElement[] = []
+      for (let i = 0; i < totalPages; i++) {
+        const pageEl = document.createElement('div')
+        pageEl.className = 'zen-fb-page'
+        // Tüm sayfalar yumuşak gazete kağıdı (sert kapak yok!)
+        pageEl.setAttribute('data-density', 'soft')
+        pageEl.style.cssText =
+          'position:relative;width:100%;height:100%;background:#ffffff;overflow:hidden;user-select:none;-webkit-user-select:none;'
 
-    const pf = new PageFlip(host, {
-      width: pageW,
-      height: pageH,
-      size: 'fixed',
-      minWidth: 220,
-      maxWidth: 1400,
-      minHeight: 300,
-      maxHeight: 1800,
-      drawShadow: true,
-      maxShadowOpacity: 0.52,
-      flippingTime: 680,
-      usePortrait: isMobile,
-      startPage: Math.min(savedPage, Math.max(0, totalPages - 1)),
-      startZIndex: 0,
-      autoSize: false,
-      showCover: true,
-      mobileScrollSupport: false,
-      swipeDistance: 24,
-      clickEventForward: false,
-      useMouseEvents: true,
-      showPageCorners: true,
-      disableFlipByClick: true,
+        const img = document.createElement('img')
+        img.alt = `${source.title} Sayfa ${i + 1}`
+        img.draggable = false
+        img.style.cssText =
+          'width:100%;height:100%;object-fit:contain;display:block;background:#ffffff;transition:opacity 180ms ease;'
+
+        let spin: HTMLElement | null = null
+        if (isImageMode && source.pages) {
+          const raw = source.pages[i]?.img || source.pages[i]?.thumb || ''
+          img.src = raw
+          img.loading = i <= 3 ? 'eager' : 'lazy'
+          img.onerror = () => {
+            if (!img.dataset.proxied && raw) {
+              img.dataset.proxied = '1'
+              img.src = buildProxiedImageUrl(raw)
+            }
+          }
+        } else {
+          const cached = renderedUrlsRef.current.get(i)
+          if (cached) {
+            img.src = cached
+            img.style.opacity = '1'
+          } else {
+            img.style.opacity = '0'
+            spin = document.createElement('div')
+            spin.style.cssText =
+              'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#f7f4ee;color:#6e6354;font-size:12px;font-weight:600;'
+            spin.innerHTML = `<div style="width:24px;height:24px;border:2.5px solid #b88636;border-top-color:transparent;border-radius:9999px;animation:spin 0.8s linear infinite;"></div><span>Sayfa ${i + 1}</span>`
+            pageEl.appendChild(spin)
+          }
+        }
+
+        // Gerçekçi orta cilt gölgesi
+        const spineShadow = document.createElement('div')
+        spineShadow.style.cssText =
+          i % 2 === 1
+            ? 'pointer-events:none;position:absolute;top:0;bottom:0;right:0;width:36px;background:linear-gradient(to left, rgba(0,0,0,0.22), rgba(0,0,0,0.06) 44%, transparent);'
+            : i > 0
+              ? 'pointer-events:none;position:absolute;top:0;bottom:0;left:0;width:36px;background:linear-gradient(to right, rgba(0,0,0,0.22), rgba(0,0,0,0.06) 44%, transparent);'
+              : 'pointer-events:none;position:absolute;top:0;bottom:0;left:0;width:12px;background:linear-gradient(to right, rgba(0,0,0,0.14), transparent);'
+
+        pageEl.appendChild(img)
+        pageEl.appendChild(spineShadow)
+        host.appendChild(pageEl)
+        pageNodes.push(pageEl)
+        pageDomRef.current.set(i, { img, spin })
+      }
+
+      const pf = new PageFlip(host, {
+        width: pageW,
+        height: pageH,
+        size: 'fixed',
+        minWidth: 220,
+        maxWidth: 1400,
+        minHeight: 300,
+        maxHeight: 1800,
+        drawShadow: true,
+        maxShadowOpacity: 0.45,
+        flippingTime: 650,
+        usePortrait: isMobile,
+        startPage: Math.min(savedPage, Math.max(0, totalPages - 1)),
+        startZIndex: 0,
+        autoSize: false,
+        showCover: true,
+        mobileScrollSupport: false,
+        swipeDistance: 24,
+        clickEventForward: false,
+        useMouseEvents: true,
+        showPageCorners: true,
+        disableFlipByClick: true,
+      })
+
+      pf.loadFromHTML(pageNodes)
+      pf.on('flip', (e: any) => {
+        const idx = typeof e?.data === 'number' ? e.data : 0
+        setCurrentPage(idx)
+        playFlipSound()
+        warmPagesAround(idx, totalPages)
+      })
+
+      flipRef.current = pf
+      warmPagesAround(savedPage, totalPages)
     })
-
-    pf.loadFromHTML(pageNodes)
-    pf.on('flip', (e: any) => {
-      const idx = typeof e?.data === 'number' ? e.data : 0
-      setCurrentPage(idx)
-      playFlipSound()
-      warmPagesAround(idx, totalPages)
-    })
-
-    flipRef.current = pf
-    warmPagesAround(savedPage, totalPages)
 
     return () => {
-      try {
-        pf.destroy()
-      } catch {}
-      flipRef.current = null
+      disposed = true
+      window.cancelAnimationFrame(rafId)
+      if (flipRef.current) {
+        try {
+          flipRef.current.destroy()
+        } catch {}
+        flipRef.current = null
+      }
     }
-  }, [loading, loadError, totalPages, isMobile, aspectRatio, viewportTick, isImageMode, source.pages, source.title, playFlipSound, warmPagesAround])
+  }, [loading, loadError, totalPages, isMobile, aspectRatio, stageLayoutTick, isImageMode, source.pages, source.title, playFlipSound, warmPagesAround])
 
   // Tıklayınca otomatik çevirmeyi engelle — SADECE kenar/köşeden tutup sürükleyince çevir!
   useEffect(() => {
@@ -528,8 +544,7 @@ export function FlipbookModal({
       if (rect.width <= 0 || rect.height <= 0) return false
       const rx = (clientX - rect.left) / rect.width
       const ry = (clientY - rect.top) / rect.height
-      // Sol/sağ dış %20 kenarlar veya köşeler
-      return rx <= 0.22 || rx >= 0.78 || ry <= 0.14 || ry >= 0.86
+      return rx <= 0.2 || rx >= 0.8 || ry <= 0.14 || ry >= 0.86
     }
 
     const onMouseDownCapture = (e: MouseEvent) => {
@@ -537,18 +552,8 @@ export function FlipbookModal({
         e.stopPropagation()
         return
       }
-      const inEdge = isInCornerOrEdge(e.clientX, e.clientY)
-      downInfoRef.current = { x: e.clientX, y: e.clientY, inEdge, moved: false }
-      if (!inEdge) {
-        // Sayfa ortasına tıklama/çift tıklama PageFlip'e gitmesin (yanlışlıkla sayfa çevirmesin)
+      if (!isInCornerOrEdge(e.clientX, e.clientY)) {
         e.stopPropagation()
-      }
-    }
-
-    const onMouseMoveCapture = (e: MouseEvent) => {
-      const d = downInfoRef.current
-      if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) {
-        d.moved = true
       }
     }
 
@@ -558,33 +563,53 @@ export function FlipbookModal({
         return
       }
       const t = e.touches[0]
-      const inEdge = isInCornerOrEdge(t.clientX, t.clientY)
-      downInfoRef.current = { x: t.clientX, y: t.clientY, inEdge, moved: false }
-      if (!inEdge) {
+      if (!isInCornerOrEdge(t.clientX, t.clientY)) {
         e.stopPropagation()
       }
     }
 
     wrap.addEventListener('mousedown', onMouseDownCapture, true)
-    wrap.addEventListener('mousemove', onMouseMoveCapture, true)
     wrap.addEventListener('touchstart', onTouchStartCapture, { capture: true, passive: true })
     return () => {
       wrap.removeEventListener('mousedown', onMouseDownCapture, true)
-      wrap.removeEventListener('mousemove', onMouseMoveCapture, true)
       wrap.removeEventListener('touchstart', onTouchStartCapture, true)
     }
   }, [loading, loadError])
 
-  // Mouse tekerleği (wheel) ile imleç odaklı pürüzsüz zoom
+  // LONDRA GAZETE BİREBİR TEKERLEK (WHEEL) DAVRANIŞI:
+  // - Zoom 1x iken: tekerlek ile SAYFA ÇEVİRİR (aşağı = sonraki, yukarı = önceki)
+  // - Çift tıklayıp zoom yapınca (zoom > 1): tekerlek ile ZOOM IN / OUT yapar!
   useEffect(() => {
     const stage = stageRef.current
     if (!stage) return
     const onWheel = (e: WheelEvent) => {
       e.preventDefault()
-      const factor = e.deltaY < 0 ? 1.16 : 0.86
       const prevZ = zoomRef.current
+
+      if (prevZ <= 1.01) {
+        const now = Date.now()
+        if (now - lastWheelFlipMsRef.current < 360) return
+        if (Math.abs(e.deltaY) < 8) return
+        lastWheelFlipMsRef.current = now
+        if (e.deltaY > 0) {
+          flipRef.current?.flipNext()
+        } else {
+          flipRef.current?.flipPrev()
+        }
+        return
+      }
+
+      // Zumlu modda tekerlek ile zoom in / out
+      const factor = e.deltaY < 0 ? 1.15 : 0.87
       const nextZ = Math.max(1, Math.min(3.5, +(prevZ * factor).toFixed(3)))
       if (nextZ === prevZ) return
+
+      if (nextZ <= 1.04) {
+        setZoom(1)
+        setIsSpringing(true)
+        setPan({ x: 0, y: 0 })
+        return
+      }
 
       const rect = stage.getBoundingClientRect()
       const cx = e.clientX - rect.left - rect.width / 2
@@ -592,20 +617,15 @@ export function FlipbookModal({
       const ratio = nextZ / prevZ
       const nextX = cx - (cx - panRef.current.x) * ratio
       const nextY = cy - (cy - panRef.current.y) * ratio
-
       setZoom(nextZ)
-      if (nextZ <= 1.01) {
-        setIsSpringing(true)
-        setPan({ x: 0, y: 0 })
-      } else {
-        clampPanWithSpring(nextZ, nextX, nextY, false)
-      }
+      clampPanWithSpring(nextZ, nextX, nextY, false)
     }
+
     stage.addEventListener('wheel', onWheel, { passive: false })
     return () => stage.removeEventListener('wheel', onWheel)
   }, [clampPanWithSpring])
 
-  // Thumbnail çekmecesi açılınca sayfaları ısıt
+  // Küçük resim çekmecesi açılınca sayfaları ısıt
   useEffect(() => {
     if (!showThumbs || isImageMode) return
     const limit = Math.min(totalPages, 24)
@@ -625,28 +645,23 @@ export function FlipbookModal({
   }
 
   const pageLabel = useMemo(() => {
-    if (totalPages <= 0) return '0 / 0'
+    if (totalPages <= 0) return '0/0'
     if (isMobile || currentPage === 0 || currentPage >= totalPages - 1) {
-      return `${currentPage + 1} / ${totalPages}`
+      return `${currentPage + 1}/${totalPages}`
     }
     const right = Math.min(totalPages, currentPage + 2)
-    return `${currentPage + 1}–${right} / ${totalPages}`
+    return `${currentPage + 1}-${right}/${totalPages}`
   }, [currentPage, totalPages, isMobile])
 
-  const handleZoomIn = () => {
-    const next = Math.min(3.5, +(zoom + 0.4).toFixed(2))
-    setZoom(next)
-    clampPanWithSpring(next, pan.x, pan.y, true)
-  }
-  const handleZoomOut = () => {
-    const next = Math.max(1, +(zoom - 0.4).toFixed(2))
-    setZoom(next)
-    clampPanWithSpring(next, pan.x, pan.y, true)
-  }
-  const handleZoomReset = () => {
-    setZoom(1)
-    setIsSpringing(true)
-    setPan({ x: 0, y: 0 })
+  const toggleZoomBtn = () => {
+    if (zoom > 1.05) {
+      setZoom(1)
+      setIsSpringing(true)
+      setPan({ x: 0, y: 0 })
+    } else {
+      setZoom(2.1)
+      clampPanWithSpring(2.1, 0, 0, true)
+    }
   }
 
   return (
@@ -655,78 +670,42 @@ export function FlipbookModal({
       className="fixed inset-0 z-[95] flex flex-col select-none text-white overflow-hidden"
       style={
         isMobile
-          ? { background: 'radial-gradient(ellipse at center, #1d2026 0%, #101216 75%, #090a0d 100%)' }
+          ? { background: '#121418' }
           : {
               backgroundImage: "url('/wood-bg.jpg')",
               backgroundSize: 'cover',
               backgroundPosition: 'center',
-              backgroundColor: '#2a1c12',
+              backgroundColor: '#d4ae7e',
             }
       }
     >
-      {/* Sol Üst Köşede Şık Yüzen Gazete Adı (Londra Gazete tarzı, arkaplanı boğmadan) */}
-      <div className="pointer-events-none absolute top-3 left-4 z-30 flex flex-col drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">
-        <span className="font-serif text-base font-bold tracking-wide text-amber-50 sm:text-xl">
-          {source.title}
-        </span>
-        {source.date && (
-          <span className="text-[11px] font-medium text-amber-100/75">
-            {source.date} {totalPages > 0 ? `· ${totalPages} sayfa` : ''}
+      {/* Üst İnce Koyu Şerit (Ekran görüntüsündeki Londra Gazete üst çubuğu) */}
+      <div className="z-30 flex h-10 shrink-0 items-center justify-between bg-[#2b221a]/88 px-3.5 backdrop-blur-xs">
+        <div className="flex min-w-0 items-baseline gap-2.5">
+          <span className="truncate font-serif text-base font-black tracking-tight text-white sm:text-lg">
+            {source.title}
           </span>
-        )}
-      </div>
-
-      {/* Sağ Üst Köşede Minimal Yüzen Aksiyonlar */}
-      <div className="absolute top-3 right-3 z-30 flex items-center gap-1.5">
-        {source.onDownloadSinglePdf ? (
-          <button
-            type="button"
-            onClick={source.onDownloadSinglePdf}
-            disabled={source.downloadingPdf}
-            className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/35 bg-black/50 px-3 py-1.5 text-xs font-semibold text-amber-200 shadow-lg backdrop-blur-md transition hover:bg-black/75 disabled:opacity-60"
-            title="Tüm sayfaları tek PDF olarak indir"
-          >
-            <Icon name="Download" size={14} />
-            <span className="hidden sm:inline">
-              {source.downloadingPdf ? source.downloadProgress || 'PDF Hazırlanıyor...' : 'Tek PDF İndir'}
+          {source.date && (
+            <span className="hidden truncate text-[11px] font-medium text-white/65 sm:inline">
+              {source.date}
             </span>
-          </button>
-        ) : source.pdfUrl ? (
-          <a
-            href={source.pdfUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/35 bg-black/50 px-3 py-1.5 text-xs font-semibold text-amber-200 shadow-lg backdrop-blur-md transition hover:bg-black/75"
-            title="Orijinal PDF'i indir"
-          >
-            <Icon name="Download" size={14} />
-            <span className="hidden sm:inline">PDF İndir</span>
-          </a>
-        ) : null}
+          )}
+        </div>
 
         <button
           type="button"
-          onClick={() => void toggleFullscreen()}
-          className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/50 text-white/90 shadow-lg backdrop-blur-md transition hover:bg-black/80"
-          title={isFullscreen ? 'Tam ekrandan çık' : 'Tam ekran'}
-        >
-          <Icon name={isFullscreen ? 'Minimize2' : 'Maximize2'} size={15} />
-        </button>
-
-        <button
-          type="button"
-          onClick={onClose}
-          className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-black/55 text-white shadow-lg backdrop-blur-md transition hover:bg-red-600/85"
+          onClick={handleClose}
+          className="flex h-7 w-7 items-center justify-center rounded-md text-white/80 transition hover:bg-white/15 hover:text-white"
           title="Kapat (Esc)"
         >
-          <Icon name="X" size={17} />
+          <Icon name="X" size={16} />
         </button>
       </div>
 
-      {/* Orta Flipbook Sahnesi (Wheel Zoom + Çift Tıklama Zoom + Lastik Geri Sekmeli Pan) */}
+      {/* Orta Flipbook Sahnesi */}
       <div
         ref={stageRef}
-        className="relative flex flex-1 items-center justify-center overflow-hidden pt-10 pb-14"
+        className="relative flex flex-1 items-center justify-center overflow-hidden"
         onPointerDown={(e) => {
           if (zoom <= 1.01) return
           isPanningRef.current = true
@@ -739,7 +718,6 @@ export function FlipbookModal({
           const rawX = panStartRef.current.origX + (e.clientX - panStartRef.current.x)
           const rawY = panStartRef.current.origY + (e.clientY - panStartRef.current.y)
           const { maxX, maxY } = getPanBounds(zoom)
-          // Sayfa dışına çekilince lastik direnci uygula
           setPan({
             x: applyRubberBand(rawX, maxX),
             y: applyRubberBand(rawY, maxY),
@@ -748,7 +726,6 @@ export function FlipbookModal({
         onPointerUp={() => {
           if (!isPanningRef.current) return
           isPanningRef.current = false
-          // Bırakınca dışarı taşan kısmı lastik gibi yumuşakça geri sektir
           clampPanWithSpring(zoom, panRef.current.x, panRef.current.y, true)
         }}
         onPointerCancel={() => {
@@ -759,8 +736,10 @@ export function FlipbookModal({
         onDoubleClick={(e) => {
           const stage = stageRef.current
           if (!stage) return
-          if (zoom > 1.15) {
-            handleZoomReset()
+          if (zoom > 1.1) {
+            setZoom(1)
+            setIsSpringing(true)
+            setPan({ x: 0, y: 0 })
           } else {
             const targetZ = 2.2
             const rect = stage.getBoundingClientRect()
@@ -772,22 +751,22 @@ export function FlipbookModal({
         }}
       >
         {loading && (
-          <div className="flex flex-col items-center gap-3 rounded-2xl bg-black/55 px-6 py-5 text-center backdrop-blur-md">
-            <div className="h-9 w-9 animate-spin rounded-full border-2 border-amber-400 border-t-transparent" />
-            <p className="text-sm font-medium text-white/90">Gazete sayfaları hazırlanıyor...</p>
+          <div className="flex flex-col items-center gap-3 rounded-xl bg-[#2b221a]/80 px-6 py-5 text-center backdrop-blur-md">
+            <div className="h-8 w-8 animate-spin rounded-full border-2 border-amber-300 border-t-transparent" />
+            <p className="text-xs font-semibold text-white/90">Gazete sayfaları hazırlanıyor...</p>
           </div>
         )}
 
         {!loading && loadError && (
-          <div className="mx-4 max-w-md rounded-2xl border border-white/15 bg-black/70 p-6 text-center backdrop-blur-md">
-            <Icon name="AlertCircle" size={38} className="mx-auto mb-3 text-amber-400" />
+          <div className="mx-4 max-w-md rounded-xl border border-white/15 bg-[#2b221a]/90 p-6 text-center backdrop-blur-md">
+            <Icon name="AlertCircle" size={36} className="mx-auto mb-3 text-amber-300" />
             <p className="text-sm font-semibold text-white">{loadError}</p>
             {source.pdfUrl && (
               <a
                 href={source.pdfUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2 text-xs font-semibold text-black hover:bg-amber-400"
+                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-4 py-2 text-xs font-semibold text-black hover:bg-amber-300"
               >
                 <Icon name="ExternalLink" size={14} />
                 Doğrudan PDF Olarak Aç
@@ -796,7 +775,31 @@ export function FlipbookModal({
           </div>
         )}
 
-        {/* Gerçekçi Yumuşak Kağıt Flipbook Tuvali */}
+        {/* Ekranın En Solunda ve En Sağında İnce Zarif Oklar (Ekran görüntüsündeki gibi) */}
+        {!loading && !loadError && totalPages > 1 && zoom <= 1.01 && (
+          <>
+            <button
+              type="button"
+              onClick={() => flipRef.current?.flipPrev()}
+              disabled={currentPage <= 0}
+              className="absolute left-2 z-20 hidden h-16 w-10 items-center justify-center text-white/75 drop-shadow-[0_1px_4px_rgba(0,0,0,0.65)] transition hover:scale-110 hover:text-white disabled:opacity-20 sm:flex"
+              title="Önceki Sayfa"
+            >
+              <Icon name="ChevronLeft" size={34} />
+            </button>
+            <button
+              type="button"
+              onClick={() => flipRef.current?.flipNext()}
+              disabled={currentPage >= totalPages - 1}
+              className="absolute right-2 z-20 hidden h-16 w-10 items-center justify-center text-white/75 drop-shadow-[0_1px_4px_rgba(0,0,0,0.65)] transition hover:scale-110 hover:text-white disabled:opacity-20 sm:flex"
+              title="Sonraki Sayfa"
+            >
+              <Icon name="ChevronRight" size={34} />
+            </button>
+          </>
+        )}
+
+        {/* Yumuşak Gazete Kağıdı 3D Flipbook Tuvali */}
         <div
           ref={bookWrapRef}
           style={{
@@ -811,7 +814,7 @@ export function FlipbookModal({
         >
           <div
             ref={bookHostRef}
-            className="shadow-[0_26px_80px_rgba(0,0,0,0.78)]"
+            className="shadow-[0_18px_50px_rgba(0,0,0,0.48)]"
             style={{ pointerEvents: zoom > 1.01 ? 'none' : 'auto' }}
           />
         </div>
@@ -819,7 +822,7 @@ export function FlipbookModal({
 
       {/* Küçük Resim (Thumbnail) Çekmecesi */}
       {showThumbs && !loading && !loadError && totalPages > 0 && (
-        <div className="absolute right-0 bottom-14 left-0 z-30 border-t border-white/15 bg-black/80 px-3 py-2.5 backdrop-blur-md">
+        <div className="z-30 border-t border-white/15 bg-[#241c15]/92 px-3 py-2.5 backdrop-blur-md">
           <div className="mx-auto flex max-w-5xl gap-2 overflow-x-auto pb-1">
             {Array.from({ length: totalPages }).map((_, idx) => {
               const thumbSrc = isImageMode
@@ -836,7 +839,7 @@ export function FlipbookModal({
                     setCurrentPage(idx)
                     warmPagesAround(idx, totalPages)
                   }}
-                  className={`relative flex h-20 w-14 shrink-0 flex-col items-center justify-center overflow-hidden rounded-md border-2 bg-neutral-800 transition ${
+                  className={`relative flex h-20 w-14 shrink-0 flex-col items-center justify-center overflow-hidden rounded border-2 bg-neutral-800 transition ${
                     isActive ? 'border-amber-400 ring-2 ring-amber-400/40' : 'border-white/15 opacity-75 hover:opacity-100'
                   }`}
                 >
@@ -855,9 +858,46 @@ export function FlipbookModal({
         </div>
       )}
 
-      {/* Alt Yüzen Şeffaf Kontrol Çubuğu (FlipHTML5 / Londra Gazete düzeni) */}
-      <div className="pointer-events-none absolute right-0 bottom-2.5 left-0 z-30 flex justify-center px-2">
-        <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1 rounded-full border border-white/15 bg-black/65 px-3 py-1.5 shadow-2xl backdrop-blur-md sm:gap-1.5">
+      {/* Alt İnce Koyu Bar — Londra Gazete Birebir Sol / Orta / Sağ Düzeni */}
+      <div className="z-30 flex h-10 shrink-0 items-center justify-between bg-[#2b221a]/92 px-3 backdrop-blur-xs">
+        {/* Sol Grup: Küçük Resimler, Zoom, Ses */}
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setShowThumbs((v) => !v)}
+            className={`flex h-7 w-7 items-center justify-center rounded transition ${
+              showThumbs ? 'bg-amber-400 text-black' : 'text-white/80 hover:bg-white/15'
+            }`}
+            title="Sayfa Küçük Resimleri"
+          >
+            <Icon name="LayoutGrid" size={15} />
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleZoomBtn}
+            className={`flex h-7 w-7 items-center justify-center rounded transition ${
+              zoom > 1.05 ? 'bg-amber-400/25 text-amber-300' : 'text-white/80 hover:bg-white/15'
+            }`}
+            title={zoom > 1.05 ? 'Yakınlaştırmayı Sıfırla' : 'Yakınlaştır (Çift tıkla)'}
+          >
+            <Icon name={zoom > 1.05 ? 'ZoomOut' : 'ZoomIn'} size={15} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSoundOn((s) => !s)}
+            className={`flex h-7 w-7 items-center justify-center rounded transition ${
+              soundOn ? 'text-white/90 hover:bg-white/15' : 'text-white/35 hover:bg-white/15'
+            }`}
+            title={soundOn ? 'Sayfa çevirme sesini kapat' : 'Sayfa çevirme sesini aç'}
+          >
+            <Icon name={soundOn ? 'Volume2' : 'VolumeX'} size={15} />
+          </button>
+        </div>
+
+        {/* Orta Grup: İlk, Önceki, 6-7/16 Sayfa Kutusu, Sonraki, Son */}
+        <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => {
@@ -865,23 +905,23 @@ export function FlipbookModal({
               setCurrentPage(0)
             }}
             disabled={currentPage <= 0}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-white/85 hover:bg-white/15 disabled:opacity-30"
+            className="flex h-7 w-7 items-center justify-center rounded text-white/80 hover:bg-white/15 disabled:opacity-30"
             title="İlk Sayfa"
           >
-            <Icon name="ChevronsLeft" size={16} />
+            <Icon name="ChevronsLeft" size={15} />
           </button>
 
           <button
             type="button"
             onClick={() => flipRef.current?.flipPrev()}
             disabled={currentPage <= 0}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-white/85 hover:bg-white/15 disabled:opacity-30"
+            className="flex h-7 w-7 items-center justify-center rounded text-white/80 hover:bg-white/15 disabled:opacity-30"
             title="Önceki Sayfa"
           >
-            <Icon name="ChevronLeft" size={17} />
+            <Icon name="ChevronLeft" size={16} />
           </button>
 
-          <span className="min-w-[74px] rounded-full bg-white/10 px-2.5 py-1 text-center font-mono text-xs font-semibold text-amber-50">
+          <span className="min-w-[58px] rounded bg-white/95 px-2 py-0.5 text-center font-mono text-[11px] font-bold text-neutral-900">
             {pageLabel}
           </span>
 
@@ -889,10 +929,10 @@ export function FlipbookModal({
             type="button"
             onClick={() => flipRef.current?.flipNext()}
             disabled={currentPage >= totalPages - 1}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-white/85 hover:bg-white/15 disabled:opacity-30"
+            className="flex h-7 w-7 items-center justify-center rounded text-white/80 hover:bg-white/15 disabled:opacity-30"
             title="Sonraki Sayfa"
           >
-            <Icon name="ChevronRight" size={17} />
+            <Icon name="ChevronRight" size={16} />
           </button>
 
           <button
@@ -904,65 +944,47 @@ export function FlipbookModal({
               warmPagesAround(last, totalPages)
             }}
             disabled={currentPage >= totalPages - 1}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-white/85 hover:bg-white/15 disabled:opacity-30"
+            className="flex h-7 w-7 items-center justify-center rounded text-white/80 hover:bg-white/15 disabled:opacity-30"
             title="Son Sayfa"
           >
-            <Icon name="ChevronsRight" size={16} />
+            <Icon name="ChevronsRight" size={15} />
           </button>
+        </div>
 
-          <div className="mx-0.5 h-5 w-px bg-white/20" />
-
-          <button
-            type="button"
-            onClick={() => setShowThumbs((v) => !v)}
-            className={`flex h-8 w-8 items-center justify-center rounded-full transition ${
-              showThumbs ? 'bg-amber-500 text-black' : 'text-white/85 hover:bg-white/15'
-            }`}
-            title="Sayfa Küçük Resimleri"
-          >
-            <Icon name="LayoutGrid" size={15} />
-          </button>
-
-          <button
-            type="button"
-            onClick={handleZoomOut}
-            disabled={zoom <= 1}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-white/85 hover:bg-white/15 disabled:opacity-30"
-            title="Uzaklaştır (-)"
-          >
-            <Icon name="ZoomOut" size={15} />
-          </button>
-
-          {zoom > 1.01 && (
+        {/* Sağ Grup: Tek PDF İndir, Tam Ekran */}
+        <div className="flex items-center gap-1">
+          {source.onDownloadSinglePdf ? (
             <button
               type="button"
-              onClick={handleZoomReset}
-              className="rounded-full bg-amber-500/25 px-2 py-0.5 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/40"
-              title="Yakınlaştırmayı Sıfırla"
+              onClick={source.onDownloadSinglePdf}
+              disabled={source.downloadingPdf}
+              className="flex h-7 items-center gap-1 rounded px-2 text-xs font-semibold text-white/85 hover:bg-white/15 disabled:opacity-50"
+              title="Tüm sayfaları tek PDF olarak indir"
             >
-              %{Math.round(zoom * 100)}
+              <Icon name="Download" size={14} />
+              {source.downloadingPdf && (
+                <span className="hidden text-[10.5px] sm:inline">{source.downloadProgress || 'PDF...'}</span>
+              )}
             </button>
-          )}
+          ) : source.pdfUrl ? (
+            <a
+              href={source.pdfUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="flex h-7 w-7 items-center justify-center rounded text-white/85 hover:bg-white/15"
+              title="PDF İndir"
+            >
+              <Icon name="Download" size={14} />
+            </a>
+          ) : null}
 
           <button
             type="button"
-            onClick={handleZoomIn}
-            disabled={zoom >= 3.5}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-white/85 hover:bg-white/15 disabled:opacity-30"
-            title="Yakınlaştır (+)"
+            onClick={() => void toggleFullscreen()}
+            className="flex h-7 w-7 items-center justify-center rounded text-white/85 hover:bg-white/15"
+            title={isFullscreen ? 'Tam ekrandan çık' : 'Tam ekran'}
           >
-            <Icon name="ZoomIn" size={15} />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSoundOn((s) => !s)}
-            className={`flex h-8 w-8 items-center justify-center rounded-full transition ${
-              soundOn ? 'text-amber-300 hover:bg-white/15' : 'text-white/40 hover:bg-white/15'
-            }`}
-            title={soundOn ? 'Sayfa çevirme sesini kapat' : 'Sayfa çevirme sesini aç'}
-          >
-            <Icon name={soundOn ? 'Volume2' : 'VolumeX'} size={15} />
+            <Icon name={isFullscreen ? 'Minimize2' : 'Maximize2'} size={14} />
           </button>
         </div>
       </div>
