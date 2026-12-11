@@ -1209,6 +1209,51 @@ export default {
       }
     }
 
+    /* ── PDF Proxy (Flipbook okuyucu için Range + CORS destekli akış) ── */
+    if (url.pathname === '/api/proxy-pdf' && (request.method === 'GET' || request.method === 'HEAD')) {
+      const targetPdfUrl = url.searchParams.get('url') || ''
+      if (!targetPdfUrl.startsWith('http://') && !targetPdfUrl.startsWith('https://')) {
+        return reply({ error: 'Geçersiz PDF URL' }, 400)
+      }
+      try {
+        const reqHeaders = {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+          Accept: 'application/pdf,*/*;q=0.8',
+          'Accept-Language': 'tr-TR,tr;q=0.9,en-US;q=0.8',
+        }
+        const rangeHdr = request.headers.get('range')
+        if (rangeHdr) reqHeaders['Range'] = rangeHdr
+        try {
+          const u = new URL(targetPdfUrl)
+          reqHeaders['Referer'] = `${u.origin}/`
+        } catch {}
+
+        const upstream = await fetch(targetPdfUrl, {
+          method: request.method,
+          headers: reqHeaders,
+          redirect: 'follow',
+        })
+        if (!upstream.ok && upstream.status !== 206) {
+          return reply({ error: `PDF alınamadı (HTTP ${upstream.status})` }, 502)
+        }
+        const resHeaders = new Headers()
+        resHeaders.set('Content-Type', upstream.headers.get('content-type') || 'application/pdf')
+        resHeaders.set('Access-Control-Allow-Origin', '*')
+        resHeaders.set('Access-Control-Expose-Headers', 'Accept-Ranges, Content-Length, Content-Range, Content-Type')
+        resHeaders.set('Cache-Control', 'public, max-age=3600')
+        for (const h of ['content-length', 'content-range', 'accept-ranges']) {
+          const v = upstream.headers.get(h)
+          if (v) resHeaders.set(h, v)
+        }
+        return new Response(request.method === 'HEAD' ? null : upstream.body, {
+          status: upstream.status,
+          headers: resHeaders,
+        })
+      } catch (err) {
+        return reply({ error: 'PDF proxy hatası', detail: String(err?.message ?? err).slice(0, 120) }, 502)
+      }
+    }
+
     /* ── Görsel Proxy (PDF birleştirme için CORS engelsiz) ───────────────── */
     if (url.pathname === '/api/proxy-image' && request.method === 'GET') {
       let targetImgUrl = url.searchParams.get('url')

@@ -5,6 +5,7 @@ import { useStore } from '../lib/store'
 import { groupAndSortTamSayi, type GazeteFilter } from '../lib/gazeteSort'
 import { useGazeteler, fetchGztMansetler, refreshGazetelerAllWaves, type TamSayiGazete, type MansetGazete } from '../lib/api'
 import { getCachedPdfCover, isPlaceholderBannerThumb, renderPdfFirstPageUrl } from '../lib/pdfCover'
+import { FlipbookModal, type FlipbookSource } from '../components/FlipbookModal'
 
 interface CropSpec {
   cleanUrl: string
@@ -399,6 +400,12 @@ function GazeteContent() {
   const { data, isLoading, isError, refetch } = useGazeteler()
   const [refreshingAll, setRefreshingAll] = useState(false)
   const [tamSayiFilter, setTamSayiFilter] = useState<GazeteFilter>('ALL')
+  const [activeFlipbook, setActiveFlipbook] = useState<TamSayiGazete | null>(null)
+
+  function openFlipbook(g: TamSayiGazete) {
+    setActiveCover(null)
+    setActiveFlipbook(g)
+  }
 
   async function handleHardRefresh() {
     if (refreshingAll) return
@@ -1259,29 +1266,28 @@ function GazeteContent() {
                             </div>
                           </div>
 
-                          {/* Alt İşlem Düğmeleri: Oku ve İndir */}
+                          {/* Alt İşlem Düğmeleri: Oku (Flipbook) ve İndir */}
                           <div className="mt-3.5 flex items-center gap-2 border-t border-line-soft pt-3">
                             {g.pages && g.pages.length > 0 ? (
                               <button
                                 type="button"
-                                onClick={() => openLightboxForGazete(g, flatIdx >= 0 ? flatIdx : 0)}
+                                onClick={() => openFlipbook(g)}
                                 className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-accent/90 sm:py-2"
-                                title="Gazeteyi Sayfa Sayfa Oku"
+                                title="Gerçekçi Flipbook Okuyucuda Oku"
                               >
                                 <Icon name="BookOpen" size={14} />
                                 <span>Oku ({g.pages.length} Syf)</span>
                               </button>
                             ) : g.pdf ? (
-                              <a
-                                href={g.pdf}
-                                target="_blank"
-                                rel="noreferrer"
+                              <button
+                                type="button"
+                                onClick={() => openFlipbook(g)}
                                 className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-accent/90 sm:py-2"
-                                title="Resmi PDF Oku"
+                                title="Gerçekçi Flipbook Okuyucuda Oku"
                               >
                                 <Icon name="BookOpen" size={14} />
                                 <span>Oku</span>
-                              </a>
+                              </button>
                             ) : (
                               <span className="flex-1 text-center text-xs text-faint">Hazırlanıyor</span>
                             )}
@@ -1523,20 +1529,19 @@ function GazeteContent() {
                         </div>
                       </div>
 
-                      {/* Alt İşlem Düğmeleri: Oku ve İndir */}
+                      {/* Alt İşlem Düğmeleri: Oku (Flipbook) ve İndir */}
                       <div className="mt-3.5 flex items-center gap-2 border-t border-line-soft pt-3">
                         {d.pdf ? (
                           <>
-                            <a
-                              href={d.pdf}
-                              target="_blank"
-                              rel="noreferrer"
+                            <button
+                              type="button"
+                              onClick={() => openFlipbook(d)}
                               className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-accent/90 sm:py-2"
-                              title="Resmi PDF Oku"
+                              title="Gerçekçi Flipbook Okuyucuda Oku"
                             >
                               <Icon name="BookOpen" size={14} />
                               <span>Oku</span>
-                            </a>
+                            </button>
                             <a
                               href={d.pdf}
                               download
@@ -1789,6 +1794,27 @@ function GazeteContent() {
           )}
         </div>
       )}
+
+      {/* GERÇEKÇİ 3D FLİPBOOK OKUYUCU MODAL */}
+      {activeFlipbook && (() => {
+        const fbPdfState = getGazetePdfState(activeFlipbook.name)
+        const hasPages = Boolean(activeFlipbook.pages && activeFlipbook.pages.length > 0)
+        const fbSource: FlipbookSource = {
+          title: activeFlipbook.name.replace(/\s+Gazetesi?$/i, ''),
+          date: formatDisplayDate(activeFlipbook.date),
+          pdfUrl: hasPages ? undefined : activeFlipbook.pdf,
+          pages: hasPages ? activeFlipbook.pages : undefined,
+          onDownloadSinglePdf: hasPages ? () => void handleDownloadPagesPdf(activeFlipbook) : undefined,
+          downloadingPdf: hasPages && fbPdfState.status === 'loading',
+          downloadProgress: hasPages ? fbPdfState.progress : undefined,
+        }
+        return (
+          <FlipbookModal
+            source={fbSource}
+            onClose={() => setActiveFlipbook(null)}
+          />
+        )
+      })()}
     </div>
   )
 }
