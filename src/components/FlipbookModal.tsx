@@ -51,6 +51,16 @@ function clampVal(val: number, maxAbs: number): number {
   return Math.max(-maxAbs, Math.min(maxAbs, val))
 }
 
+function getVisiblePages(currentPage: number, totalPages: number, isMobile: boolean): number[] {
+  if (totalPages <= 0) return []
+  const clamped = Math.max(0, Math.min(totalPages - 1, currentPage))
+  if (isMobile) return [clamped]
+  if (clamped === 0) return [0]
+  const left = clamped % 2 === 1 ? clamped : clamped - 1
+  if (left + 1 < totalPages) return [left, left + 1]
+  return [left]
+}
+
 export function FlipbookModal({
   source,
   onClose,
@@ -72,13 +82,14 @@ export function FlipbookModal({
   const renderedHeightRef = useRef<Map<number, number>>(new Map())
   const renderingSetRef = useRef<Set<string>>(new Set())
   const audioRef = useRef<HTMLAudioElement | null>(null)
-  const bookSizeRef = useRef<{ w: number; h: number }>({ w: 900, h: 640 })
+  const pageBoxRef = useRef<{ w: number; h: number }>({ w: 450, h: 640 })
   const lastStageSizeRef = useRef<{ w: number; h: number }>({ w: 0, h: 0 })
   const lastWheelFlipMsRef = useRef<number>(0)
 
   const [totalPages, setTotalPages] = useState<number>(() => source.pages?.length || 0)
   const [currentPage, setCurrentPage] = useState<number>(0)
   const [aspectRatio, setAspectRatio] = useState<number>(0.707)
+  const [pageBox, setPageBox] = useState<{ w: number; h: number }>({ w: 450, h: 640 })
   const [loading, setLoading] = useState<boolean>(true)
   const [loadError, setLoadError] = useState<string>('')
   const [isMobile, setIsMobile] = useState<boolean>(() =>
@@ -93,7 +104,8 @@ export function FlipbookModal({
   const [zoom, setZoom] = useState<number>(1)
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
   const [isSpringing, setIsSpringing] = useState<boolean>(false)
-  const [thumbVersion, setThumbVersion] = useState<number>(0)
+  const [isPanning, setIsPanning] = useState<boolean>(false)
+  const [renderVersion, setRenderVersion] = useState<number>(0)
 
   const soundOnRef = useRef(soundOn)
   soundOnRef.current = soundOn
@@ -105,9 +117,23 @@ export function FlipbookModal({
   currentPageRef.current = currentPage
 
   const isPanningRef = useRef(false)
+  const panCapturedRef = useRef(false)
   const panStartRef = useRef({ x: 0, y: 0, origX: 0, origY: 0 })
 
   const isImageMode = Boolean(source.pages && source.pages.length > 0 && !source.pdfUrl)
+
+  const visiblePages = useMemo(
+    () => getVisiblePages(currentPage, totalPages, isMobile),
+    [currentPage, totalPages, isMobile],
+  )
+  const visiblePagesRef = useRef<number[]>(visiblePages)
+  visiblePagesRef.current = visiblePages
+
+  const resetZoom = useCallback(() => {
+    setZoom(1)
+    setIsSpringing(false)
+    setPan({ x: 0, y: 0 })
+  }, [])
 
   const handleClose = useCallback(() => {
     if (document.fullscreenElement) {
@@ -129,24 +155,21 @@ export function FlipbookModal({
     } catch {}
   }, [])
 
-  const getPanBounds = useCallback(
-    (z: number) => {
-      const stage = stageRef.current
-      if (!stage || z <= 1.01) return { maxX: 0, maxY: 0 }
-      const stageW = stage.clientWidth
-      const stageH = stage.clientHeight
-      const isSingle = isMobile || currentPageRef.current === 0 || currentPageRef.current >= totalPages - 1
-      const visibleBookW = isSingle ? bookSizeRef.current.w * (isMobile ? 1 : 0.55) : bookSizeRef.current.w
-      const visibleBookH = bookSizeRef.current.h
-      const scaledW = visibleBookW * z
-      const scaledH = visibleBookH * z
-      return {
-        maxX: Math.max(0, (scaledW - stageW) / 2 + 18),
-        maxY: Math.max(0, (scaledH - stageH) / 2 + 18),
-      }
-    },
-    [isMobile, totalPages],
-  )
+  const getPanBounds = useCallback((z: number) => {
+    const stage = stageRef.current
+    if (!stage || z <= 1.01) return { maxX: 0, maxY: 0 }
+    const stageW = stage.clientWidth
+    const stageH = stage.clientHeight
+    const pageCount = Math.max(1, visiblePagesRef.current.length)
+    // Zoom katmanında tekli sayfalar (kapak/son sayfa/mobil) tam ortaya hizalı, çift sayfalar 2*pageW genişliğindedir.
+    // Bu sayede hem sol kenar ekranın soluna hem sağ kenar ekranın sağına birebir sabitlenir!
+    const contentW = pageBoxRef.current.w * pageCount * z
+    const contentH = pageBoxRef.current.h * z
+    return {
+      maxX: contentW > stageW ? (contentW - stageW) / 2 + 16 : 0,
+      maxY: contentH > stageH ? (contentH - stageH) / 2 + 16 : 0,
+    }
+  }, [])
 
   const clampPanWithSpring = useCallback(
     (targetZoom: number, rawX: number, rawY: number, animate = true) => {
@@ -195,13 +218,15 @@ export function FlipbookModal({
         handleClose()
       } else if (e.key === 'ArrowRight') {
         e.preventDefault()
+        if (zoomRef.current > 1.01) resetZoom()
         flipRef.current?.flipNext()
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault()
+        if (zoomRef.current > 1.01) resetZoom()
         flipRef.current?.flipPrev()
       } else if (e.key === '+' || e.key === '=') {
         setZoom((z) => {
-          const next = Math.min(3.5, +(z + 0.35).toFixed(2))
+          const next = Math.min(4, +(z + 0.35).toFixed(2))
           clampPanWithSpring(next, panRef.current.x, panRef.current.y, true)
           return next
         })
@@ -218,24 +243,24 @@ export function FlipbookModal({
       document.body.style.overflow = prevOverflow
       window.removeEventListener('keydown', onKey)
     }
-  }, [handleClose, clampPanWithSpring])
+  }, [handleClose, clampPanWithSpring, resetZoom])
 
-  // PDF sayfasını OpenJPEG WASM destekli yüksek çözünürlükle çiz ve doğrudan DOM img elemanına yaz
-  const renderPdfPage = useCallback(async (pageIdx0: number, desiredHeight = 1500) => {
+  // PDF sayfasını OpenJPEG WASM destekli gerçek HD çözünürlükle çiz (zoom yapıldıkça 4200px'e kadar)
+  const renderPdfPage = useCallback(async (pageIdx0: number, desiredHeight = 1550) => {
     const pdf = pdfDocRef.current
     if (!pdf || pageIdx0 < 0 || pageIdx0 >= pdf.numPages) return
+    const clampedH = Math.min(4200, Math.max(1100, Math.round(desiredHeight)))
     const existingH = renderedHeightRef.current.get(pageIdx0) || 0
-    if (existingH >= desiredHeight - 100) return
+    if (existingH >= clampedH - 120) return
 
-    const jobKey = `${pageIdx0}_${desiredHeight}`
+    const jobKey = `${pageIdx0}_${clampedH}`
     if (renderingSetRef.current.has(jobKey)) return
     renderingSetRef.current.add(jobKey)
 
     try {
       const page = await pdf.getPage(pageIdx0 + 1)
       const baseVp = page.getViewport({ scale: 1 })
-      const clampedH = Math.min(3400, Math.max(1100, desiredHeight))
-      const scale = Math.min(3.6, Math.max(1.0, clampedH / Math.max(1, baseVp.height)))
+      const scale = Math.min(5.0, Math.max(1.0, clampedH / Math.max(1, baseVp.height)))
       const vp = page.getViewport({ scale })
 
       const canvas = document.createElement('canvas')
@@ -247,7 +272,7 @@ export function FlipbookModal({
       ctx.fillRect(0, 0, canvas.width, canvas.height)
       await page.render({ canvasContext: ctx, viewport: vp, canvas }).promise
 
-      const quality = desiredHeight > 1900 ? 0.94 : 0.9
+      const quality = clampedH > 1900 ? 0.96 : 0.91
       const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/jpeg', quality))
       if (!blob) return
       const objUrl = URL.createObjectURL(blob)
@@ -263,9 +288,10 @@ export function FlipbookModal({
         if (dom.spin) dom.spin.style.display = 'none'
       }
       if (prevUrl) {
-        window.setTimeout(() => URL.revokeObjectURL(prevUrl), 500)
+        window.setTimeout(() => URL.revokeObjectURL(prevUrl), 800)
       }
-      if (existingH === 0) setThumbVersion((v) => v + 1)
+      // Her çözünürlük yükselmesinde HD zoom katmanının da anında taze net görseli almasını sağla
+      setRenderVersion((v) => v + 1)
     } catch {
       // sessiz geç
     } finally {
@@ -287,18 +313,18 @@ export function FlipbookModal({
     [isImageMode, renderPdfPage],
   )
 
-  // Zoom yapıldığında aktif sayfaları GERÇEK HD çözünürlükle yeniden çiz (bozulmayan netlik!)
+  // Zoom yapıldığında görünür sayfaları gerçek ekran DPI * zoom piksel çözünürlüğüyle yeniden çiz
   useEffect(() => {
-    if (isImageMode || loading || loadError || totalPages <= 0 || zoom <= 1.15) return
+    if (isImageMode || loading || loadError || totalPages <= 0 || zoom <= 1.05) return
     const timer = window.setTimeout(() => {
-      const targetH = Math.min(3400, Math.round(1500 * zoom))
-      void renderPdfPage(currentPage, targetH)
-      if (!isMobile && currentPage > 0 && currentPage + 1 < totalPages) {
-        void renderPdfPage(currentPage + 1, targetH)
+      const dpr = Math.min(2, window.devicePixelRatio || 1)
+      const targetH = Math.min(4200, Math.round(pageBoxRef.current.h * zoom * dpr))
+      for (const idx of visiblePages) {
+        void renderPdfPage(idx, targetH)
       }
-    }, 140)
+    }, 90)
     return () => window.clearTimeout(timer)
-  }, [zoom, currentPage, isMobile, isImageMode, loading, loadError, totalPages, renderPdfPage])
+  }, [zoom, visiblePages, isImageMode, loading, loadError, totalPages, renderPdfPage])
 
   // PDF veya görsel kaynağını aç
   useEffect(() => {
@@ -432,7 +458,8 @@ export function FlipbookModal({
         }
       }
 
-      bookSizeRef.current = { w: isMobile ? pageW : pageW * 2, h: pageH }
+      pageBoxRef.current = { w: pageW, h: pageH }
+      setPageBox({ w: pageW, h: pageH })
 
       const pageNodes: HTMLElement[] = []
       for (let i = 0; i < totalPages; i++) {
@@ -617,14 +644,12 @@ export function FlipbookModal({
       }
 
       // Zumlu modda tekerlek ile zoom in / out
-      const factor = e.deltaY < 0 ? 1.15 : 0.87
-      const nextZ = Math.max(1, Math.min(3.5, +(prevZ * factor).toFixed(3)))
+      const factor = e.deltaY < 0 ? 1.16 : 0.86
+      const nextZ = Math.max(1, Math.min(4, +(prevZ * factor).toFixed(3)))
       if (nextZ === prevZ) return
 
       if (nextZ <= 1.04) {
-        setZoom(1)
-        setIsSpringing(true)
-        setPan({ x: 0, y: 0 })
+        resetZoom()
         return
       }
 
@@ -640,7 +665,7 @@ export function FlipbookModal({
 
     stage.addEventListener('wheel', onWheel, { passive: false })
     return () => stage.removeEventListener('wheel', onWheel)
-  }, [clampPanWithSpring])
+  }, [clampPanWithSpring, resetZoom])
 
   // Küçük resim çekmecesi açılınca sayfaları ısıt
   useEffect(() => {
@@ -662,22 +687,19 @@ export function FlipbookModal({
   }
 
   const pageLabel = useMemo(() => {
-    if (totalPages <= 0) return '0/0'
-    if (isMobile || currentPage === 0 || currentPage >= totalPages - 1) {
-      return `${currentPage + 1}/${totalPages}`
+    if (totalPages <= 0 || visiblePages.length === 0) return '0/0'
+    if (visiblePages.length === 1) {
+      return `${visiblePages[0] + 1}/${totalPages}`
     }
-    const right = Math.min(totalPages, currentPage + 2)
-    return `${currentPage + 1}-${right}/${totalPages}`
-  }, [currentPage, totalPages, isMobile])
+    return `${visiblePages[0] + 1}-${visiblePages[1] + 1}/${totalPages}`
+  }, [visiblePages, totalPages])
 
   const toggleZoomBtn = () => {
     if (zoom > 1.05) {
-      setZoom(1)
-      setIsSpringing(true)
-      setPan({ x: 0, y: 0 })
+      resetZoom()
     } else {
-      setZoom(2.1)
-      clampPanWithSpring(2.1, 0, 0, true)
+      setZoom(2.2)
+      clampPanWithSpring(2.2, 0, 0, false)
     }
   }
 
@@ -723,47 +745,74 @@ export function FlipbookModal({
       <div
         ref={stageRef}
         className="relative flex flex-1 items-center justify-center overflow-hidden"
+        style={{
+          cursor: zoom > 1.01 ? (isPanning ? 'grabbing' : 'grab') : 'default',
+          touchAction: zoom > 1.01 ? 'none' : 'auto',
+        }}
         onPointerDown={(e) => {
-          if (zoom <= 1.01) return
+          if (zoom <= 1.01 || e.button > 0) return
           isPanningRef.current = true
+          panCapturedRef.current = false
+          setIsPanning(true)
           setIsSpringing(false)
           panStartRef.current = { x: e.clientX, y: e.clientY, origX: pan.x, origY: pan.y }
-          ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
         }}
         onPointerMove={(e) => {
           if (!isPanningRef.current || zoom <= 1.01) return
-          const rawX = panStartRef.current.origX + (e.clientX - panStartRef.current.x)
-          const rawY = panStartRef.current.origY + (e.clientY - panStartRef.current.y)
+          const dx = e.clientX - panStartRef.current.x
+          const dy = e.clientY - panStartRef.current.y
+          if (!panCapturedRef.current && dx * dx + dy * dy > 9) {
+            panCapturedRef.current = true
+            try {
+              ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+            } catch {}
+          }
+          const rawX = panStartRef.current.origX + dx
+          const rawY = panStartRef.current.origY + dy
           const { maxX, maxY } = getPanBounds(zoom)
           setPan({
             x: applyRubberBand(rawX, maxX),
             y: applyRubberBand(rawY, maxY),
           })
         }}
-        onPointerUp={() => {
+        onPointerUp={(e) => {
           if (!isPanningRef.current) return
           isPanningRef.current = false
+          setIsPanning(false)
+          if (panCapturedRef.current) {
+            panCapturedRef.current = false
+            try {
+              ;(e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId)
+            } catch {}
+          }
           clampPanWithSpring(zoom, panRef.current.x, panRef.current.y, true)
         }}
         onPointerCancel={() => {
           if (!isPanningRef.current) return
           isPanningRef.current = false
+          panCapturedRef.current = false
+          setIsPanning(false)
           clampPanWithSpring(zoom, panRef.current.x, panRef.current.y, true)
         }}
         onDoubleClick={(e) => {
           const stage = stageRef.current
-          if (!stage) return
-          if (zoom > 1.1) {
-            setZoom(1)
-            setIsSpringing(true)
-            setPan({ x: 0, y: 0 })
+          if (!stage || loading || loadError) return
+          if (zoom > 1.05) {
+            resetZoom()
           } else {
             const targetZ = 2.2
             const rect = stage.getBoundingClientRect()
             const cx = e.clientX - rect.left - rect.width / 2
             const cy = e.clientY - rect.top - rect.height / 2
+            // Masaüstünde tekli kapak sağ yarıda (+pageW/2), tekli son sayfa sol yarıda (-pageW/2) durur;
+            // zoom katmanı tekli sayfayı ortaladığı için tıklanan noktanın gerçek konumunu haritala:
+            let singleOffsetX = 0
+            if (!isMobile && visiblePages.length === 1) {
+              singleOffsetX = visiblePages[0] === 0 ? pageBoxRef.current.w / 2 : -pageBoxRef.current.w / 2
+            }
+            const px = cx - singleOffsetX
             setZoom(targetZ)
-            clampPanWithSpring(targetZ, -cx * (targetZ - 1), -cy * (targetZ - 1), true)
+            clampPanWithSpring(targetZ, cx - px * targetZ, -cy * (targetZ - 1), false)
           }
         }}
       >
@@ -816,25 +865,93 @@ export function FlipbookModal({
           </>
         )}
 
-        {/* Yumuşak Gazete Kağıdı 3D Flipbook Tuvali */}
+        {/* Yumuşak Gazete Kağıdı 3D Flipbook Tuvali (Normal 1x okuma & köşeden sayfa çevirme) */}
         <div
           ref={bookWrapRef}
           style={{
-            transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
-            transition: isSpringing
-              ? 'transform 280ms cubic-bezier(0.22, 1.25, 0.36, 1)'
-              : 'none',
-            cursor: zoom > 1.01 ? 'grab' : 'default',
             display: loading || loadError ? 'none' : 'block',
-            willChange: 'transform',
+            visibility: zoom > 1.01 ? 'hidden' : 'visible',
+            pointerEvents: zoom > 1.01 ? 'none' : 'auto',
           }}
         >
           <div
             ref={bookHostRef}
             className="shadow-[0_18px_50px_rgba(0,0,0,0.48)]"
-            style={{ pointerEvents: zoom > 1.01 ? 'none' : 'auto' }}
           />
         </div>
+
+        {/* Gerçek Piksel Boyutlu HD Zoom Katmanı (CSS scale() YOK -> Firefox/Chrome'da asla bulanıklaşmaz!) */}
+        {!loading && !loadError && zoom > 1.01 && visiblePages.length > 0 && (
+          <div
+            data-rv={renderVersion}
+            className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center overflow-hidden"
+          >
+            <div
+              className="flex shrink-0 bg-white shadow-[0_20px_56px_rgba(0,0,0,0.52)]"
+              style={{
+                width: `${Math.round(pageBox.w * zoom) * visiblePages.length}px`,
+                height: `${Math.round(pageBox.h * zoom)}px`,
+                transform: `translate(${Math.round(pan.x)}px, ${Math.round(pan.y)}px)`,
+                transition: isSpringing
+                  ? 'transform 260ms cubic-bezier(0.22, 1.25, 0.36, 1)'
+                  : 'none',
+              }}
+            >
+              {visiblePages.map((pageIdx, pos) => {
+                const rawImg = isImageMode
+                  ? source.pages?.[pageIdx]?.img || source.pages?.[pageIdx]?.thumb || ''
+                  : renderedUrlsRef.current.get(pageIdx) || ''
+                const isPair = visiblePages.length === 2
+                return (
+                  <div
+                    key={pageIdx}
+                    className="relative shrink-0 overflow-hidden bg-white"
+                    style={{
+                      width: `${Math.round(pageBox.w * zoom)}px`,
+                      height: `${Math.round(pageBox.h * zoom)}px`,
+                    }}
+                  >
+                    {rawImg && (
+                      <img
+                        src={rawImg}
+                        alt={`${source.title} Sayfa ${pageIdx + 1}`}
+                        draggable={false}
+                        className="block h-full w-full object-contain"
+                        onError={(e) => {
+                          const el = e.currentTarget
+                          if (isImageMode && !el.dataset.proxied && rawImg) {
+                            el.dataset.proxied = '1'
+                            el.src = buildProxiedImageUrl(rawImg)
+                          }
+                        }}
+                      />
+                    )}
+                    {isPair && pos === 0 && (
+                      <div
+                        className="pointer-events-none absolute top-0 right-0 bottom-0"
+                        style={{
+                          width: `${Math.round(32 * zoom)}px`,
+                          background:
+                            'linear-gradient(to left, rgba(0,0,0,0.2), rgba(0,0,0,0.05) 45%, transparent)',
+                        }}
+                      />
+                    )}
+                    {isPair && pos === 1 && (
+                      <div
+                        className="pointer-events-none absolute top-0 bottom-0 left-0"
+                        style={{
+                          width: `${Math.round(32 * zoom)}px`,
+                          background:
+                            'linear-gradient(to right, rgba(0,0,0,0.2), rgba(0,0,0,0.05) 45%, transparent)',
+                        }}
+                      />
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Küçük Resim (Thumbnail) Çekmecesi */}
@@ -849,9 +966,10 @@ export function FlipbookModal({
                 idx === currentPage || (!isMobile && currentPage > 0 && idx === currentPage + 1)
               return (
                 <button
-                  key={`${idx}-${thumbVersion}`}
+                  key={idx}
                   type="button"
                   onClick={() => {
+                    if (zoomRef.current > 1.01) resetZoom()
                     flipRef.current?.turnToPage(idx)
                     setCurrentPage(idx)
                     warmPagesAround(idx, totalPages)
@@ -918,6 +1036,7 @@ export function FlipbookModal({
           <button
             type="button"
             onClick={() => {
+              if (zoomRef.current > 1.01) resetZoom()
               flipRef.current?.turnToPage(0)
               setCurrentPage(0)
             }}
@@ -930,7 +1049,10 @@ export function FlipbookModal({
 
           <button
             type="button"
-            onClick={() => flipRef.current?.flipPrev()}
+            onClick={() => {
+              if (zoomRef.current > 1.01) resetZoom()
+              flipRef.current?.flipPrev()
+            }}
             disabled={currentPage <= 0}
             className="flex h-7 w-7 items-center justify-center rounded text-white/80 hover:bg-white/15 disabled:opacity-30"
             title="Önceki Sayfa"
@@ -944,7 +1066,10 @@ export function FlipbookModal({
 
           <button
             type="button"
-            onClick={() => flipRef.current?.flipNext()}
+            onClick={() => {
+              if (zoomRef.current > 1.01) resetZoom()
+              flipRef.current?.flipNext()
+            }}
             disabled={currentPage >= totalPages - 1}
             className="flex h-7 w-7 items-center justify-center rounded text-white/80 hover:bg-white/15 disabled:opacity-30"
             title="Sonraki Sayfa"
@@ -955,6 +1080,7 @@ export function FlipbookModal({
           <button
             type="button"
             onClick={() => {
+              if (zoomRef.current > 1.01) resetZoom()
               const last = Math.max(0, totalPages - 1)
               flipRef.current?.turnToPage(last)
               setCurrentPage(last)
