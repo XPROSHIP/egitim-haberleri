@@ -1728,6 +1728,8 @@ export async function handleGazeteArsiv(request, env) {
       item = await resolveAkdeniz(isoDate, ref)
     } else if (key === 'kibrisstar') {
       item = await resolveKibrisStar(isoDate)
+    } else if (key === 'yenisafak') {
+      item = await resolveYeniSafak(isoDate, ref)
     } else if (key === 'evrensel') {
       item = await resolveDirectDateNewspaper('evrensel', isoDate)
     } else if (DIRECT_DAILIES.has(key)) {
@@ -1926,6 +1928,19 @@ export async function handleGazeteArsiv(request, env) {
       ok: true,
       key,
       name: 'Kıbrıs Star',
+      supportsDatePicker: true,
+      hasMore: res.hasMore,
+      nextOffset: res.nextOffset,
+      items: res.items,
+    }
+  }
+
+  if (key === 'yenisafak') {
+    const res = await listYeniSafakArchive(offset, limit, latestDate)
+    return {
+      ok: true,
+      key,
+      name: 'Yeni Şafak',
       supportsDatePicker: true,
       hasMore: res.hasMore,
       nextOffset: res.nextOffset,
@@ -2217,4 +2232,160 @@ async function resolveKibrisStar(isoDate) {
     pageCount: pages.length,
     pages,
   }
+}
+
+/**
+ * Yeni Şafak Arşivi:
+ * - Eylül 2024 – Günümüz: yenisafak.com aylık foto galeri sitemap'i -> 4 sayfa (1858x3000 px)
+ * - Mart 2014 – Ağustos 2024 (veya yedek): gazetemanset.gzt.com ham 1. sayfa JPG
+ */
+async function listYeniSafakArchive(offset, limit, latestDate) {
+  const baseIso = latestDate || getTurkeyIso(0)
+  const items = []
+  const seenIso = new Set()
+  const monthsToScan = []
+  const baseDt = new Date(`${baseIso}T12:00:00Z`)
+  for (let mOff = 0; mOff < 3; mOff++) {
+    const d = new Date(Date.UTC(baseDt.getUTCFullYear(), baseDt.getUTCMonth() - mOff, 1))
+    monthsToScan.push(`${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`)
+  }
+
+  const allCandidates = []
+  for (const ym of monthsToScan) {
+    const xml = await fetchText(`https://www.yenisafak.com/sitemap/photo-gallery/${ym}`)
+    if (!xml) continue
+    const urlRe = /<url>\s*<loc>([^<]+)<\/loc>\s*<lastmod>([^<]+)<\/lastmod>/gi
+    let m
+    while ((m = urlRe.exec(xml)) !== null) {
+      const loc = m[1].trim()
+      const lm = m[2].trim()
+      if (!loc.includes('/galeri/gundem/')) continue
+      if (!/T0[1-5]:/.test(lm)) continue
+      const iso = lm.slice(0, 10)
+      if (iso >= baseIso) continue
+      allCandidates.push({ iso, lm, loc })
+    }
+  }
+  allCandidates.sort((a, b) => b.lm.localeCompare(a.lm))
+
+  const slice = allCandidates.slice(offset, offset + Math.max(limit * 3, 18))
+  for (const cand of slice) {
+    if (items.length >= limit) break
+    if (seenIso.has(cand.iso)) continue
+    const html = await fetchText(cand.loc)
+    if (!html) continue
+    if (
+      !html.includes('Yeni Şafak Gazetesi') &&
+      !html.includes('sayısına hoş geldiniz') &&
+      !html.includes('birinci sayfasında')
+    ) {
+      continue
+    }
+    const dtM = html.match(/name=["']datePublished["'][^>]+content=["'](\d{4}-\d{2}-\d{2})/i)
+    const isoDate = dtM ? dtM[1] : cand.iso
+    if (seenIso.has(isoDate)) continue
+    const firstImgM = html.match(/class=["'][^"']*gallery-modal-figure[^"']*["'][\s\S]*?<img[^>]+src=["']([^"']+)["']/i)
+    if (!firstImgM) continue
+    seenIso.add(isoDate)
+    items.push({
+      id: `yenisafak_${isoDate}`,
+      name: 'Yeni Şafak',
+      isoDate,
+      date: formatTurkishDate(isoDate),
+      ref: cand.loc,
+      thumb: firstImgM[1].trim(),
+    })
+  }
+
+  return {
+    items,
+    hasMore: offset + slice.length < allCandidates.length,
+    nextOffset: offset + slice.length,
+  }
+}
+
+async function resolveYeniSafak(isoDate, ref) {
+  const extractFromGalleryUrl = async (url) => {
+    const html = await fetchText(url)
+    if (!html) return null
+    if (
+      !html.includes('Yeni Şafak Gazetesi') &&
+      !html.includes('sayısına hoş geldiniz') &&
+      !html.includes('birinci sayfasında')
+    ) {
+      return null
+    }
+    const dtM = html.match(/name=["']datePublished["'][^>]+content=["'](\d{4}-\d{2}-\d{2})/i)
+    const realIso = dtM ? dtM[1] : isoDate
+    const figRe = /class=["'][^"']*gallery-modal-figure[^"']*["'][\s\S]*?<img[^>]+src=["']([^"']+)["']/gi
+    const pages = []
+    const seen = new Set()
+    let fm
+    while ((fm = figRe.exec(html)) !== null) {
+      const imgUrl = fm[1].trim()
+      if (!imgUrl || seen.has(imgUrl)) continue
+      seen.add(imgUrl)
+      pages.push({ page: pages.length + 1, img: imgUrl, thumb: imgUrl })
+    }
+    if (pages.length < 1) return null
+    return {
+      id: `yenisafak_${realIso}`,
+      name: 'Yeni Şafak',
+      title: 'Yeni Şafak Gazetesi',
+      date: formatTurkishDate(realIso),
+      thumb: pages[0].thumb,
+      pdf: '',
+      pageCount: pages.length,
+      pages,
+    }
+  }
+
+  if (ref && String(ref).startsWith('https://www.yenisafak.com/galeri/')) {
+    const direct = await extractFromGalleryUrl(ref)
+    if (direct) return direct
+  }
+
+  if (isoDate && isoDate >= '2024-09-01') {
+    const ym = isoDate.slice(0, 7)
+    const xml = await fetchText(`https://www.yenisafak.com/sitemap/photo-gallery/${ym}`)
+    if (xml) {
+      const urlRe = /<url>\s*<loc>([^<]+)<\/loc>\s*<lastmod>([^<]+)<\/lastmod>/gi
+      const dayCands = []
+      let m
+      while ((m = urlRe.exec(xml)) !== null) {
+        const loc = m[1].trim()
+        const lm = m[2].trim()
+        if (!loc.includes('/galeri/gundem/')) continue
+        if (!/T0[1-5]:/.test(lm)) continue
+        if (lm.slice(0, 10) === isoDate) dayCands.push(loc)
+      }
+      for (const loc of dayCands) {
+        const res = await extractFromGalleryUrl(loc)
+        if (res) return res
+      }
+    }
+  }
+
+  const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || ''))
+  if (dm) {
+    const gztUrl = `https://gazetemanset.gzt.com/yenisafak-gazetesi/${dm[3]}-${dm[2]}-${dm[1]}`
+    const html = await fetchText(gztUrl)
+    if (html) {
+      const imgs = [...new Set([...html.matchAll(/https:\/\/img\.piri\.net\/[^\s"'<>]+\.(?:jpg|jpeg|png|webp)/gi)].map((x) => x[0]))]
+        .filter((u) => !/resize|crop/i.test(u))
+      if (imgs.length > 0) {
+        return {
+          id: `yenisafak_${isoDate}`,
+          name: 'Yeni Şafak',
+          title: 'Yeni Şafak Gazetesi (Arşiv)',
+          date: formatTurkishDate(isoDate),
+          thumb: imgs[0],
+          pdf: '',
+          pageCount: 1,
+          pages: [{ page: 1, img: imgs[0], thumb: imgs[0] }],
+        }
+      }
+    }
+  }
+  return null
 }

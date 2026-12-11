@@ -5722,7 +5722,7 @@ export async function getGazeteler(env, forceFresh = false, requestedWave = 0) {
   const wave5Missing =
     ['Afyon Şehir', 'Aksaray Egemen', 'Körfez Gazetesi', 'Lider Gazetesi', 'Batman Gazetesi', 'Pusula Gazetesi', 'Denizli Güneş', 'Merhaba Gazetesi', 'Kastamonu İstiklal'].some((n) => !existingNames.has(n)) ||
     ['Aynen Dergi', 'Şehir Kültür Sanat', 'Yeşilay Dergisi', 'Mavi Kırlangıç', 'Karanfil Dergisi'].some((n) => !existingDergiNames.has(n))
-  const wave6Missing = ['Gazete Kayseri', 'Muşkara Haber', 'Ürgüp Haber', 'Niğde Günaydın', 'Büyükliman Postası', 'Kıbrıs Star', 'Akdeniz Gazetesi', 'Çağdaş Burdur', "Burdur'un Gücü"].some((n) => !existingNames.has(n))
+  const wave6Missing = ['Gazete Kayseri', 'Muşkara Haber', 'Ürgüp Haber', 'Niğde Günaydın', 'Büyükliman Postası', 'Kıbrıs Star', 'Akdeniz Gazetesi', 'Çağdaş Burdur', "Burdur'un Gücü", 'Yeni Şafak'].some((n) => !existingNames.has(n))
   const waveTimestamps = { ...(cachedData?.waveTimestamps || {}) }
   const oldestWave = [1, 2, 3, 4, 5, 6].reduce((best, w) =>
     Number(waveTimestamps[w] || 0) < Number(waveTimestamps[best] || 0) ? w : best,
@@ -5764,7 +5764,7 @@ export async function getGazeteler(env, forceFresh = false, requestedWave = 0) {
   let denizliGunes = null, merhabaGazetesi = null, kastamonuIstiklal = null
   let gazeteKayseri = null, muskaraHaber = null, urgupHaber = null, nigdeGunaydin = null
   let buyuklimanPostasi = null, kibrisStar = null, akdenizGazetesi = null
-  let cagdasBurdur = null, burdurunGucu = null
+  let cagdasBurdur = null, burdurunGucu = null, yeniSafak = null
   let giresunOncu = null, yesilGiresun = null, giresunIleri = null
   let hakimiyet = null, corumhaber = null
   let somuncuDergiler = [], diyanetDergiler = [], tubitakDergiler = [], bilimkurguDergi = [], egitimStoreDergiler = [], teoriDergi = []
@@ -5942,6 +5942,7 @@ export async function getGazeteler(env, forceFresh = false, requestedWave = 0) {
       cagdasBurdur,
       burdurunGucu,
       kesinKarar,
+      yeniSafak,
     ] = await batchAll([
       () => fetchGazeteKayseri().catch(() => null),
       () => fetchMuskaraHaber().catch(() => null),
@@ -5953,6 +5954,7 @@ export async function getGazeteler(env, forceFresh = false, requestedWave = 0) {
       () => fetchCagdasBurdur().catch(() => null),
       () => fetchBurdurunGucu().catch(() => null),
       () => fetchKesinKarar().catch(() => null),
+      () => fetchYeniSafak().catch(() => null),
     ], 4)
   }
 
@@ -6024,6 +6026,7 @@ export async function getGazeteler(env, forceFresh = false, requestedWave = 0) {
     akdenizGazetesi || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Akdeniz Gazetesi'),
     cagdasBurdur || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Çağdaş Burdur'),
     burdurunGucu || cachedData?.data?.tam_sayi?.find((g) => g.name === "Burdur'un Gücü"),
+    yeniSafak || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Yeni Şafak'),
   ]
     .filter((g) => g && (g.pdf || (Array.isArray(g.pages) && g.pages.length > 0)))
     .map(sanitizeTamSayiItem)
@@ -6396,6 +6399,84 @@ export async function fetchCagdasBurdur() {
 
 export async function fetchBurdurunGucu() {
   return fetchCagdasBurdurPublication(true)
+}
+
+/**
+ * Yeni Şafak günlük çok sayfalı baskısı (yenisafak.com aylık fotoğraf galerisi sitemap'i).
+ * /galeri/gundem/ + 01:00–05:59 (+03:00) baskı aktarımı adaylarından kesin gazete galerisini bulur
+ * ve yalnızca tam boyutlu (1858x3000 px) `gallery-modal-figure` görsellerini çıkarır.
+ */
+export async function fetchYeniSafak() {
+  try {
+    const today = getTurkeyDate(0)
+    const prev = getTurkeyDate(-3)
+    const months = [...new Set([today.iso.slice(0, 7), prev.iso.slice(0, 7)])]
+
+    for (const ym of months) {
+      const smRes = await fetch(`https://www.yenisafak.com/sitemap/photo-gallery/${ym}`, {
+        headers: { 'User-Agent': UA, Accept: 'application/xml,text/xml,*/*' },
+        signal: AbortSignal.timeout(9000),
+      })
+      if (!smRes.ok) continue
+      const xml = await smRes.text()
+      const urlRe = /<url>\s*<loc>([^<]+)<\/loc>\s*<lastmod>([^<]+)<\/lastmod>/gi
+      const candidates = []
+      let m
+      while ((m = urlRe.exec(xml)) !== null) {
+        const loc = m[1].trim()
+        const lm = m[2].trim()
+        if (!loc.includes('/galeri/gundem/')) continue
+        if (!/T0[1-5]:/.test(lm)) continue
+        candidates.push({ iso: lm.slice(0, 10), lm, loc })
+      }
+      candidates.sort((a, b) => b.lm.localeCompare(a.lm))
+
+      // En güncel adayları kontrol et (en fazla 6 istek ile hız ve CPU sınırı korunur)
+      for (const cand of candidates.slice(0, 6)) {
+        const gRes = await fetch(cand.loc, {
+          headers: { 'User-Agent': UA, Accept: 'text/html' },
+          signal: AbortSignal.timeout(8000),
+        }).catch(() => null)
+        if (!gRes || !gRes.ok) continue
+        const html = await gRes.text()
+        if (
+          !html.includes('Yeni Şafak Gazetesi') &&
+          !html.includes('sayısına hoş geldiniz') &&
+          !html.includes('birinci sayfasında')
+        ) {
+          continue
+        }
+
+        const dtM = html.match(/name=["']datePublished["'][^>]+content=["'](\d{4}-\d{2}-\d{2})/i)
+        const isoDate = dtM ? dtM[1] : cand.iso
+        const figRe = /class=["'][^"']*gallery-modal-figure[^"']*["'][\s\S]*?<img[^>]+src=["']([^"']+)["']/gi
+        const pages = []
+        const seen = new Set()
+        let fm
+        while ((fm = figRe.exec(html)) !== null) {
+          const imgUrl = fm[1].trim()
+          if (!imgUrl || seen.has(imgUrl)) continue
+          seen.add(imgUrl)
+          pages.push({ page: pages.length + 1, img: imgUrl, thumb: imgUrl })
+        }
+        if (pages.length >= 2) {
+          return {
+            id: `yenisafak_${isoDate}`,
+            name: 'Yeni Şafak',
+            title: 'Yeni Şafak Gazetesi',
+            date: formatTurkishDate(isoDate),
+            thumb: pages[0].thumb,
+            pages,
+            pageCount: pages.length,
+          }
+        }
+      }
+    }
+    return null
+  } catch (err) {
+    console.warn('[gazeteler] Yeni Safak hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
 }
 
 /**

@@ -1282,6 +1282,8 @@ export default {
         }
         if (targetImgUrl.includes('yenicaggazetesi.com')) {
           reqHeaders['Referer'] = 'https://www.yenicaggazetesi.com/'
+        } else if (targetImgUrl.includes('img.piri.net')) {
+          reqHeaders['Referer'] = 'https://www.yenisafak.com/'
         } else if (targetImgUrl.includes('hurimg.com')) {
           reqHeaders['Referer'] = 'https://egazete.hurriyet.com.tr/'
         } else if (targetImgUrl.includes('analizgazetesi.com.tr')) {

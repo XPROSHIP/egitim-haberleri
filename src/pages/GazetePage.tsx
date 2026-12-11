@@ -405,6 +405,12 @@ function GazeteContent() {
   function openFlipbook(g: TamSayiGazete) {
     setActiveCover(null)
     setActiveFlipbook(g)
+    // Kullanıcı tıklama anında doğrudan gerçek tam ekrana geç (londragazete.com deneyimi)
+    try {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        void document.documentElement.requestFullscreen().catch(() => {})
+      }
+    } catch {}
   }
 
   async function handleHardRefresh() {
