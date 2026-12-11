@@ -244,31 +244,72 @@ export function AdminPage() {
         coverName = `${effectiveDergiSlug}.png`
       }
 
-      setDergiStatus('Dergi egitim.store sunucusuna yükleniyor...')
-      const fd = new FormData()
-      fd.append('slug', effectiveDergiSlug)
-      fd.append('month', String(dergiMonth))
-      fd.append('year', String(dergiYear))
-      fd.append('pdf', dergiPdfFile, dergiPdfFile.name)
-      if (coverBlob) {
-        fd.append('cover', coverBlob, coverName)
+      setDergiStatus('Güvenli yükleme bileti alınıyor...')
+      const ticketRes = await fetch(`${BASE}/api/admin/dergi-upload-ticket`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-admin-token': token,
+        },
+        body: JSON.stringify({
+          slug: effectiveDergiSlug,
+          month: dergiMonth,
+          year: dergiYear,
+        }),
+      })
+      const ticket = await ticketRes.json().catch(() => ({}))
+      if (!ticketRes.ok || !ticket?.ok || !ticket?.sig) {
+        throw new Error(ticket?.error || `Bilet alınamadı (HTTP ${ticketRes.status})`)
       }
 
-      const res = await fetch(`${BASE}/api/admin/dergi-upload`, {
-        method: 'POST',
-        headers: { 'x-admin-token': token },
-        body: fd,
-      })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data?.ok) {
-        throw new Error(data?.error || `Yükleme başarısız (HTTP ${res.status})`)
+      const isOnEgitimStore = typeof window !== 'undefined' && /egitim\.store$/i.test(window.location.hostname)
+      const targetUploadUrl = isOnEgitimStore ? '/gazeteler/upload_dergi.php' : ticket.uploadUrl
+
+      // Büyük PDF'lerde sunucu/Cloudflare zaman aşımını önlemek için 2 MB'lık parçalar halinde doğrudan yükle
+      const CHUNK_SIZE = 2 * 1024 * 1024
+      const totalChunks = Math.max(1, Math.ceil(dergiPdfFile.size / CHUNK_SIZE))
+      const uploadId = `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
+
+      let finalData: { ok?: boolean; pdfFile?: string; error?: string } = {}
+      for (let i = 0; i < totalChunks; i++) {
+        const start = i * CHUNK_SIZE
+        const end = Math.min(dergiPdfFile.size, start + CHUNK_SIZE)
+        const slice = dergiPdfFile.slice(start, end)
+        const pct = Math.round(((i + 1) / totalChunks) * 100)
+        setDergiStatus(`Dergi yükleniyor (%${pct} · Parça ${i + 1}/${totalChunks})...`)
+
+        const fd = new FormData()
+        fd.append('slug', effectiveDergiSlug)
+        fd.append('month', String(dergiMonth))
+        fd.append('year', String(dergiYear))
+        fd.append('chunkIndex', String(i))
+        fd.append('totalChunks', String(totalChunks))
+        fd.append('uploadId', uploadId)
+        fd.append('chunk', slice, `part_${i}.bin`)
+        if (i === totalChunks - 1 && coverBlob) {
+          fd.append('cover', coverBlob, coverName)
+        }
+
+        const upRes = await fetch(targetUploadUrl, {
+          method: 'POST',
+          headers: {
+            'X-Dergi-Exp': String(ticket.exp),
+            'X-Dergi-Sig': String(ticket.sig),
+          },
+          body: fd,
+        })
+        const upJson = await upRes.json().catch(() => ({}))
+        if (!upRes.ok || !upJson?.ok) {
+          throw new Error(upJson?.error || `Parça ${i + 1} yüklenemedi (HTTP ${upRes.status})`)
+        }
+        finalData = upJson
       }
 
       setDergiStatus('Canlı dergi önbelleği güncelleniyor...')
       await fetch(`${BASE}/api/gazeteler?fresh=1&wave=4`).catch(() => {})
       void queryClient.invalidateQueries({ queryKey: ['gazeteler'] })
 
-      showToast(`${data.pdfFile} yüklendi ve canlıya alındı!`)
+      showToast(`${finalData.pdfFile || ticket.pdfFile} yüklendi ve canlıya alındı!`)
       setDergiModalOpen(false)
       setDergiPdfFile(null)
       setDergiCoverFile(null)

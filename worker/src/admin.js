@@ -952,6 +952,43 @@ export async function handleAdminRequest(request, env, url, reply, helpers) {
   }
 
   // ------------------------------------------------------------------
+  // DERGİ YÜKLEME BİLETİ (Kısa ömürlü HMAC imzalı doğrudan parça parça yükleme)
+  // ------------------------------------------------------------------
+  if (path === '/api/admin/dergi-upload-ticket' && request.method === 'POST') {
+    const body = await request.json().catch(() => null)
+    const slug = String(body?.slug || '').replace(/[^A-Za-z0-9-]/g, '')
+    const month = parseInt(String(body?.month || '0'), 10)
+    const year = parseInt(String(body?.year || '0'), 10)
+    if (!slug || month < 1 || month > 12 || year < 2020 || year > 2099) {
+      return reply({ error: 'Geçersiz dergi adı, ay veya yıl.' }, 400)
+    }
+    const mm = String(month).padStart(2, '0')
+    const exp = Math.floor(Date.now() / 1000) + 15 * 60
+    const uploadSecret = env.DERGI_UPLOAD_SECRET || 'ZEN_DERGI_UPLOAD_8f3a9c2e7b1d4056a2c8e1f9b7d30412'
+    const key = await crypto.subtle.importKey(
+      'raw',
+      new TextEncoder().encode(uploadSecret),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['sign'],
+    )
+    const sigBuf = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${exp}:${slug}:${mm}:${year}`))
+    const sig = Array.from(new Uint8Array(sigBuf))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('')
+    return reply({
+      ok: true,
+      slug,
+      month,
+      year,
+      exp,
+      sig,
+      uploadUrl: 'https://egitim.store/gazeteler/upload_dergi.php',
+      pdfFile: `${slug}_${mm}.${year}.pdf`,
+    })
+  }
+
+  // ------------------------------------------------------------------
   // DERGİ YÜKLEME (egitim.store/gazeteler/ + otomatik wave=4 yenileme)
   // ------------------------------------------------------------------
   if (path === '/api/admin/dergi-upload' && request.method === 'POST') {
