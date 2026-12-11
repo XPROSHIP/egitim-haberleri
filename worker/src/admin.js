@@ -245,7 +245,7 @@ export async function handleAdminRequest(request, env, url, reply, helpers) {
     })
   }
 
-  /* ── 3. Görsel Yükleme (DB_IMAGES) ──────────────────────────────────── */
+  /* ── 3. Görsel Yükleme (imgbb -> yedek DB_IMAGES) ────────────────────── */
   if (path === '/api/admin/image' && request.method === 'POST') {
     const contentType = request.headers.get('content-type') || 'image/jpeg'
     const extMap = {
@@ -254,13 +254,45 @@ export async function handleAdminRequest(request, env, url, reply, helpers) {
       'image/svg+xml': 'svg',
       'image/jpeg': 'jpg',
       'image/jpg': 'jpg',
+      'image/gif': 'gif',
     }
     const ext = extMap[contentType.split(';')[0].trim().toLowerCase()] || 'jpg'
-    const key = `admin_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`
     const data = new Uint8Array(await request.arrayBuffer())
     if (data.length === 0) return reply({ error: 'empty' }, 400)
-    if (data.length > 2_000_000) return reply({ error: 'too_large' }, 413)
+    if (data.length > 10_000_000) return reply({ error: 'too_large' }, 413)
 
+    // Eğer IMGBB_API_KEY tanımlıysa opsiyonel olarak imgbb'ye dene; yoksa doğrudan D1 DB_IMAGES kullan
+    const imgbbKey = String(env.IMGBB_API_KEY || '').trim()
+    if (imgbbKey) {
+      try {
+        let bin = ''
+        const chunk = 0x8000
+        for (let i = 0; i < data.length; i += chunk) {
+          bin += String.fromCharCode(...data.subarray(i, i + chunk))
+        }
+        const b64 = btoa(bin)
+        const form = new URLSearchParams({ image: b64 })
+        const imgRes = await fetch(`https://api.imgbb.com/1/upload?key=${encodeURIComponent(imgbbKey)}`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/x-www-form-urlencoded' },
+          body: form.toString(),
+        })
+        const imgJson = await imgRes.json().catch(() => null)
+        const uploadedUrl = imgJson?.data?.url || imgJson?.data?.display_url
+        if (imgRes.ok && uploadedUrl) {
+          return reply({
+            ok: true,
+            url: uploadedUrl,
+            provider: 'imgbb',
+            bytes: data.length,
+          })
+        }
+      } catch {}
+    }
+
+    // Yedek: D1 DB_IMAGES
+    if (data.length > 2_000_000) return reply({ error: 'upload_failed' }, 502)
+    const key = `admin_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`
     await env.DB_IMAGES.prepare(
       `INSERT INTO images (key, data, type, bytes) VALUES (?,?,?,?)
        ON CONFLICT(key) DO UPDATE SET data=excluded.data, type=excluded.type, bytes=excluded.bytes`,
@@ -268,14 +300,16 @@ export async function handleAdminRequest(request, env, url, reply, helpers) {
       .bind(key, data, contentType, data.length)
       .run()
 
-    return reply({ ok: true, key, url: `/img/${key}`, bytes: data.length })
+    return reply({ ok: true, key, url: `/img/${key}`, provider: 'd1', bytes: data.length })
   }
 
   /* ── 4. eGazete Önbelleği Yenileme ──────────────────────────────────── */
   if (path === '/api/admin/refresh-gazeteler' && request.method === 'POST') {
-    const data = await getGazeteler(env, true)
+    const wave = Number(url.searchParams.get('wave') || 0)
+    const data = await getGazeteler(env, true, wave)
     return reply({
       ok: true,
+      wave,
       tamSayi: data?.tam_sayi?.length ?? 0,
       dergiler: data?.dergiler?.length ?? 0,
     })
@@ -915,6 +949,67 @@ export async function handleAdminRequest(request, env, url, reply, helpers) {
       }
       return reply({ ok: true, id })
     }
+  }
+
+  // ------------------------------------------------------------------
+  // DERGİ YÜKLEME (egitim.store/gazeteler/ + otomatik wave=4 yenileme)
+  // ------------------------------------------------------------------
+  if (path === '/api/admin/dergi-upload' && request.method === 'POST') {
+    const form = await request.formData().catch(() => null)
+    if (!form) return reply({ error: 'invalid_form_data' }, 400)
+
+    const slug = String(form.get('slug') || '').replace(/[^A-Za-z0-9-]/g, '')
+    const month = parseInt(String(form.get('month') || '0'), 10)
+    const year = parseInt(String(form.get('year') || '0'), 10)
+    const pdf = form.get('pdf')
+    const cover = form.get('cover')
+
+    if (!slug || month < 1 || month > 12 || year < 2020 || year > 2099) {
+      return reply({ error: 'Geçersiz dergi adı, ay veya yıl.' }, 400)
+    }
+    if (!pdf || typeof pdf === 'string') {
+      return reply({ error: 'PDF dosyası zorunludur.' }, 400)
+    }
+
+    const outForm = new FormData()
+    outForm.append('slug', slug)
+    outForm.append('month', String(month))
+    outForm.append('year', String(year))
+    outForm.append('pdf', pdf, pdf.name || `${slug}.pdf`)
+    if (cover && typeof cover !== 'string') {
+      outForm.append('cover', cover, cover.name || `${slug}.png`)
+    }
+
+    const uploadSecret = env.DERGI_UPLOAD_SECRET || 'ZEN_DERGI_UPLOAD_8f3a9c2e7b1d4056a2c8e1f9b7d30412'
+    const upRes = await fetch('https://egitim.store/gazeteler/upload_dergi.php', {
+      method: 'POST',
+      headers: {
+        'X-Dergi-Token': uploadSecret,
+        'User-Agent': 'EgitimAdminUploader/1.0',
+      },
+      body: outForm,
+    })
+
+    const upText = await upRes.text().catch(() => '')
+    let upJson = null
+    try {
+      upJson = JSON.parse(upText)
+    } catch {}
+
+    if (!upRes.ok || !upJson?.ok) {
+      return reply(
+        {
+          error: upJson?.error || `Sunucu yükleme hatası (HTTP ${upRes.status})`,
+          detail: upText.slice(0, 240),
+        },
+        502,
+      )
+    }
+
+    return reply({
+      ok: true,
+      ...upJson,
+    })
   }
 
   return reply({ error: 'not_found' }, 404)

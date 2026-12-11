@@ -23,6 +23,23 @@ import {
   X,
 } from 'lucide-react'
 import { categories, getCategory } from '../data/categories'
+import { renderPdfFileFirstPageToPngBlob } from '../lib/pdfCover'
+
+const KNOWN_DERGILER = [
+  { slug: 'Altinoluk', label: 'Altınoluk Dergisi' },
+  { slug: 'AltinCocuk', label: 'Altın Çocuk Dergisi' },
+  { slug: 'BizimBahce', label: 'Bizim Bahçe Dergisi' },
+  { slug: 'Genc', label: 'Genç Dergi' },
+  { slug: 'Okur', label: 'Okur Dergisi' },
+  { slug: 'AllAboutHistory', label: 'All About History' },
+  { slug: 'Fotograf', label: 'Fotoğraf' },
+  { slug: 'HowItWorks', label: 'How It Works' },
+]
+
+const TR_AYLAR = [
+  'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
+  'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık',
+]
 
 const BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
 const ADMIN_LOCK_KEY = 'eh_admin_lock_until'
@@ -185,6 +202,84 @@ function CoverPreview({ src }: { src?: string }) {
 
 export function AdminPage() {
   const queryClient = useQueryClient()
+
+  // Yeni Dergi Ekleme Modalı Durumu
+  const [dergiModalOpen, setDergiModalOpen] = useState(false)
+  const [dergiPreset, setDergiPreset] = useState<string>('Altinoluk')
+  const [dergiCustomSlug, setDergiCustomSlug] = useState<string>('')
+  const [dergiMonth, setDergiMonth] = useState<number>(() => new Date().getMonth() + 1)
+  const [dergiYear, setDergiYear] = useState<number>(() => new Date().getFullYear())
+  const [dergiPdfFile, setDergiPdfFile] = useState<File | null>(null)
+  const [dergiCoverFile, setDergiCoverFile] = useState<File | null>(null)
+  const [dergiBusy, setDergiBusy] = useState(false)
+  const [dergiStatus, setDergiStatus] = useState('')
+
+  const effectiveDergiSlug = (dergiPreset === '__custom__' ? dergiCustomSlug : dergiPreset)
+    .replace(/[çÇ]/g, 'c')
+    .replace(/[ğĞ]/g, 'g')
+    .replace(/[ıİ]/g, 'i')
+    .replace(/[öÖ]/g, 'o')
+    .replace(/[şŞ]/g, 's')
+    .replace(/[üÜ]/g, 'u')
+    .replace(/[^A-Za-z0-9-]/g, '')
+
+  const handleDergiUpload = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!effectiveDergiSlug) {
+      showToast('Lütfen geçerli bir dergi adı seçin veya yazın.', 'err')
+      return
+    }
+    if (!dergiPdfFile) {
+      showToast('Lütfen bir PDF dosyası seçin.', 'err')
+      return
+    }
+    setDergiBusy(true)
+    setDergiStatus('PDF hazırlanıyor...')
+    try {
+      let coverBlob: Blob | File | null = dergiCoverFile
+      let coverName = dergiCoverFile?.name || `${effectiveDergiSlug}.png`
+      if (!coverBlob) {
+        setDergiStatus('Kapak seçilmedi · PDF 1. sayfasından otomatik kapak üretiliyor...')
+        coverBlob = await renderPdfFileFirstPageToPngBlob(dergiPdfFile)
+        coverName = `${effectiveDergiSlug}.png`
+      }
+
+      setDergiStatus('Dergi egitim.store sunucusuna yükleniyor...')
+      const fd = new FormData()
+      fd.append('slug', effectiveDergiSlug)
+      fd.append('month', String(dergiMonth))
+      fd.append('year', String(dergiYear))
+      fd.append('pdf', dergiPdfFile, dergiPdfFile.name)
+      if (coverBlob) {
+        fd.append('cover', coverBlob, coverName)
+      }
+
+      const res = await fetch(`${BASE}/api/admin/dergi-upload`, {
+        method: 'POST',
+        headers: { 'x-admin-token': token },
+        body: fd,
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data?.ok) {
+        throw new Error(data?.error || `Yükleme başarısız (HTTP ${res.status})`)
+      }
+
+      setDergiStatus('Canlı dergi önbelleği güncelleniyor...')
+      await fetch(`${BASE}/api/gazeteler?fresh=1&wave=4`).catch(() => {})
+      void queryClient.invalidateQueries({ queryKey: ['gazeteler'] })
+
+      showToast(`${data.pdfFile} yüklendi ve canlıya alındı!`)
+      setDergiModalOpen(false)
+      setDergiPdfFile(null)
+      setDergiCoverFile(null)
+      setDergiStatus('')
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Dergi yüklenemedi', 'err')
+      setDergiStatus('')
+    } finally {
+      setDergiBusy(false)
+    }
+  }
 
   // Kilit / Oturum Durumu
   const [token, setToken] = useState<string>(() => getStoredToken())
@@ -492,8 +587,8 @@ export function AdminPage() {
   const handleImageFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
-    if (file.size > 2_000_000) {
-      showToast('Görsel 2 MB sınırını aşamaz.', 'err')
+    if (file.size > 10_000_000) {
+      showToast('Görsel 10 MB sınırını aşamaz.', 'err')
       return
     }
     setUploadingImg(true)
@@ -813,6 +908,17 @@ export function AdminPage() {
               {tab === 'news' ? 'Yeni Haber Ekle' : 'Yeni Köşe Yazısı'}
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => {
+              setDergiStatus('')
+              setDergiModalOpen(true)
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3.5 py-2 text-[13px] font-semibold text-amber-400 transition hover:bg-amber-500/25"
+          >
+            <Upload className="size-4" />
+            Yeni Dergi Ekle
+          </button>
           <button
             type="button"
             onClick={() => void loadData()}
@@ -1889,6 +1995,162 @@ export function AdminPage() {
                   className="rounded-xl bg-accent px-5 py-2 text-[13px] font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
                 >
                   {commentSaving ? 'Kaydediliyor...' : 'Kaydet'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* Yeni Dergi Ekleme Modalı */}
+      {dergiModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 backdrop-blur-xs sm:p-5"
+          onClick={() => !dergiBusy && setDergiModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-[540px] rounded-2xl border border-hairline bg-surface p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between border-b border-hairline pb-3">
+              <div>
+                <h2 className="text-[17px] font-bold text-ink">Yeni Dergi Ekle / Güncelle</h2>
+                <p className="mt-0.5 text-[11.5px] text-ink-3">
+                  PDF doğrudan egitim.store/gazeteler/ dizinine yüklenir ve canlıya alınır.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={dergiBusy}
+                onClick={() => setDergiModalOpen(false)}
+                className="rounded-lg p-1.5 text-ink-3 hover:bg-surface-2 hover:text-ink disabled:opacity-40"
+              >
+                <X className="size-5" />
+              </button>
+            </div>
+
+            <form onSubmit={(e) => void handleDergiUpload(e)} className="space-y-4">
+              <div>
+                <label className="mb-1 block text-[12px] font-semibold text-ink-2">Dergi Seçin *</label>
+                <select
+                  value={dergiPreset}
+                  onChange={(e) => setDergiPreset(e.target.value)}
+                  disabled={dergiBusy}
+                  className="w-full rounded-xl border border-hairline bg-bg px-3.5 py-2 text-[13px] text-ink outline-none focus:border-accent"
+                >
+                  {KNOWN_DERGILER.map((d) => (
+                    <option key={d.slug} value={d.slug}>
+                      {d.label} ({d.slug})
+                    </option>
+                  ))}
+                  <option value="__custom__">+ Yeni Dergi Adı Yaz...</option>
+                </select>
+              </div>
+
+              {dergiPreset === '__custom__' && (
+                <div>
+                  <label className="mb-1 block text-[12px] font-semibold text-ink-2">Yeni Dergi Dosya Ön Eki *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Örn: BilimDergisi"
+                    value={dergiCustomSlug}
+                    onChange={(e) => setDergiCustomSlug(e.target.value)}
+                    disabled={dergiBusy}
+                    className="w-full rounded-xl border border-hairline bg-bg px-3.5 py-2 text-[13px] text-ink outline-none focus:border-accent"
+                  />
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-[12px] font-semibold text-ink-2">Ay *</label>
+                  <select
+                    value={dergiMonth}
+                    onChange={(e) => setDergiMonth(Number(e.target.value))}
+                    disabled={dergiBusy}
+                    className="w-full rounded-xl border border-hairline bg-bg px-3.5 py-2 text-[13px] text-ink outline-none focus:border-accent"
+                  >
+                    {TR_AYLAR.map((ay, idx) => (
+                      <option key={ay} value={idx + 1}>
+                        {String(idx + 1).padStart(2, '0')} · {ay}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-[12px] font-semibold text-ink-2">Yıl *</label>
+                  <input
+                    type="number"
+                    min={2020}
+                    max={2099}
+                    required
+                    value={dergiYear}
+                    onChange={(e) => setDergiYear(Number(e.target.value))}
+                    disabled={dergiBusy}
+                    className="w-full rounded-xl border border-hairline bg-bg px-3.5 py-2 text-[13px] text-ink outline-none focus:border-accent"
+                  />
+                </div>
+              </div>
+
+              {effectiveDergiSlug && (
+                <div className="rounded-xl border border-hairline bg-bg px-3 py-2 text-[11.5px] text-ink-3">
+                  Kaydedilecek dosya adı:{' '}
+                  <span className="font-mono font-semibold text-ink">
+                    {effectiveDergiSlug}_{String(dergiMonth).padStart(2, '0')}.{dergiYear}.pdf
+                  </span>
+                </div>
+              )}
+
+              <div>
+                <label className="mb-1 block text-[12px] font-semibold text-ink-2">Dergi PDF Dosyası *</label>
+                <input
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  required
+                  disabled={dergiBusy}
+                  onChange={(e) => setDergiPdfFile(e.target.files?.[0] || null)}
+                  className="w-full rounded-xl border border-hairline bg-bg px-3 py-2 text-[12.5px] text-ink file:mr-3 file:rounded-lg file:border-0 file:bg-accent file:px-3 file:py-1 file:text-[12px] file:font-semibold file:text-white"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[12px] font-semibold text-ink-2">
+                  Kapak Görseli (İsteğe Bağlı · PNG / JPG)
+                </label>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  disabled={dergiBusy}
+                  onChange={(e) => setDergiCoverFile(e.target.files?.[0] || null)}
+                  className="w-full rounded-xl border border-hairline bg-bg px-3 py-2 text-[12.5px] text-ink file:mr-3 file:rounded-lg file:border-0 file:bg-surface-2 file:px-3 file:py-1 file:text-[12px] file:font-medium file:text-ink"
+                />
+                <p className="mt-1 text-[11px] text-ink-3">
+                  Kapak seçmezseniz PDF&apos;in 1. sayfasından otomatik yüksek kaliteli PNG kapak üretilir.
+                </p>
+              </div>
+
+              {dergiStatus && (
+                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[12px] font-medium text-amber-300">
+                  {dergiStatus}
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2 border-t border-hairline pt-3">
+                <button
+                  type="button"
+                  disabled={dergiBusy}
+                  onClick={() => setDergiModalOpen(false)}
+                  className="rounded-xl border border-hairline bg-bg px-4 py-2 text-[13px] font-medium text-ink-2 hover:text-ink disabled:opacity-40"
+                >
+                  İptal
+                </button>
+                <button
+                  type="submit"
+                  disabled={dergiBusy || !dergiPdfFile || !effectiveDergiSlug}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-5 py-2 text-[13px] font-semibold text-black transition hover:bg-amber-400 disabled:opacity-50"
+                >
+                  <Upload className="size-4" />
+                  {dergiBusy ? 'Yükleniyor...' : 'Yükle ve Yayınla'}
                 </button>
               </div>
             </form>

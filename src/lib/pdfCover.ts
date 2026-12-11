@@ -68,3 +68,43 @@ export async function renderPdfFirstPageUrl(pdfUrl: string, targetWidth = 520): 
   inflight.set(pdfUrl, job)
   return job
 }
+
+/**
+ * Yerel bir PDF File nesnesinin 1. sayfasını tarayıcıda yüksek kaliteli PNG Blob'a dönüştürür.
+ * Admin panelinde kapak resmi seçilmeden yüklenen dergiler için otomatik kapak üretir.
+ */
+export async function renderPdfFileFirstPageToPngBlob(file: File, targetWidth = 840): Promise<Blob | null> {
+  try {
+    const pdfjs = await import('pdfjs-dist')
+    if (pdfjs.GlobalWorkerOptions.workerSrc !== pdfWorkerUrl) {
+      pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
+    }
+    const buf = await file.arrayBuffer()
+    const loadingTask = pdfjs.getDocument({ data: new Uint8Array(buf) })
+    const pdf = await loadingTask.promise
+    try {
+      const page = await pdf.getPage(1)
+      const baseViewport = page.getViewport({ scale: 1 })
+      const scale = Math.min(2.2, Math.max(0.6, targetWidth / baseViewport.width))
+      const viewport = page.getViewport({ scale })
+
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(viewport.width)
+      canvas.height = Math.round(viewport.height)
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return null
+
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      await page.render({ canvasContext: ctx, viewport, canvas }).promise
+
+      return await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob((blob) => resolve(blob), 'image/png', 0.92),
+      )
+    } finally {
+      await loadingTask.destroy().catch(() => {})
+    }
+  } catch {
+    return null
+  }
+}

@@ -5722,7 +5722,7 @@ export async function getGazeteler(env, forceFresh = false, requestedWave = 0) {
   const wave5Missing =
     ['Afyon Şehir', 'Aksaray Egemen', 'Körfez Gazetesi', 'Lider Gazetesi', 'Batman Gazetesi', 'Pusula Gazetesi', 'Denizli Güneş', 'Merhaba Gazetesi', 'Kastamonu İstiklal'].some((n) => !existingNames.has(n)) ||
     ['Aynen Dergi', 'Şehir Kültür Sanat', 'Yeşilay Dergisi', 'Mavi Kırlangıç', 'Karanfil Dergisi'].some((n) => !existingDergiNames.has(n))
-  const wave6Missing = ['Gazete Kayseri', 'Muşkara Haber', 'Ürgüp Haber', 'Niğde Günaydın', 'Büyükliman Postası', 'Kıbrıs Star', 'Akdeniz Gazetesi'].some((n) => !existingNames.has(n))
+  const wave6Missing = ['Gazete Kayseri', 'Muşkara Haber', 'Ürgüp Haber', 'Niğde Günaydın', 'Büyükliman Postası', 'Kıbrıs Star', 'Akdeniz Gazetesi', 'Çağdaş Burdur', "Burdur'un Gücü"].some((n) => !existingNames.has(n))
   const waveTimestamps = { ...(cachedData?.waveTimestamps || {}) }
   const oldestWave = [1, 2, 3, 4, 5, 6].reduce((best, w) =>
     Number(waveTimestamps[w] || 0) < Number(waveTimestamps[best] || 0) ? w : best,
@@ -5764,6 +5764,7 @@ export async function getGazeteler(env, forceFresh = false, requestedWave = 0) {
   let denizliGunes = null, merhabaGazetesi = null, kastamonuIstiklal = null
   let gazeteKayseri = null, muskaraHaber = null, urgupHaber = null, nigdeGunaydin = null
   let buyuklimanPostasi = null, kibrisStar = null, akdenizGazetesi = null
+  let cagdasBurdur = null, burdurunGucu = null
   let giresunOncu = null, yesilGiresun = null, giresunIleri = null
   let hakimiyet = null, corumhaber = null
   let somuncuDergiler = [], diyanetDergiler = [], tubitakDergiler = [], bilimkurguDergi = [], egitimStoreDergiler = [], teoriDergi = []
@@ -5938,6 +5939,9 @@ export async function getGazeteler(env, forceFresh = false, requestedWave = 0) {
       buyuklimanPostasi,
       kibrisStar,
       akdenizGazetesi,
+      cagdasBurdur,
+      burdurunGucu,
+      kesinKarar,
     ] = await batchAll([
       () => fetchGazeteKayseri().catch(() => null),
       () => fetchMuskaraHaber().catch(() => null),
@@ -5946,6 +5950,9 @@ export async function getGazeteler(env, forceFresh = false, requestedWave = 0) {
       () => fetchBuyuklimanPostasi().catch(() => null),
       () => fetchKibrisStar().catch(() => null),
       () => fetchAkdenizGazetesi().catch(() => null),
+      () => fetchCagdasBurdur().catch(() => null),
+      () => fetchBurdurunGucu().catch(() => null),
+      () => fetchKesinKarar().catch(() => null),
     ], 4)
   }
 
@@ -6015,6 +6022,8 @@ export async function getGazeteler(env, forceFresh = false, requestedWave = 0) {
     buyuklimanPostasi || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Büyükliman Postası'),
     kibrisStar || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Kıbrıs Star'),
     akdenizGazetesi || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Akdeniz Gazetesi'),
+    cagdasBurdur || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Çağdaş Burdur'),
+    burdurunGucu || cachedData?.data?.tam_sayi?.find((g) => g.name === "Burdur'un Gücü"),
   ]
     .filter((g) => g && (g.pdf || (Array.isArray(g.pages) && g.pages.length > 0)))
     .map(sanitizeTamSayiItem)
@@ -6267,11 +6276,126 @@ function parseKadrajCards(chunk) {
 
 function decodeEntities(str) {
   return String(str || '')
+    .replace(/&#(\d+);/g, (_, dec) => {
+      const n = parseInt(dec, 10)
+      return Number.isFinite(n) ? String.fromCharCode(n) : _
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
+      const n = parseInt(hex, 16)
+      return Number.isFinite(n) ? String.fromCharCode(n) : _
+    })
     .replace(/&amp;/g, '&')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
+}
+
+/**
+ * Çağdaş Burdur ve Burdur'un Gücü (aynı Next.js platformu: cagdasburdur.com)
+ * İki yayın kesin olarak birbirinden ayrı URL kalıpları ve __NEXT_DATA__ sayfa dizisinden çekilir.
+ */
+async function fetchCagdasBurdurPublication(isBurdurunGucu) {
+  try {
+    const listUrl = isBurdurunGucu
+      ? 'https://www.cagdasburdur.com/gazete?yayin=burdurun-gucu-gazetesi'
+      : 'https://www.cagdasburdur.com/gazete'
+    const listRes = await fetch(listUrl, {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+      signal: AbortSignal.timeout(10000),
+    })
+    if (!listRes.ok) return null
+    const listHtml = await listRes.text()
+
+    const linkRe = isBurdurunGucu
+      ? /href=["'](\/gazete\/burdurun-gucu-gazetesi-(\d{4}-\d{2}-\d{2}))["']/gi
+      : /href=["'](\/gazete\/(\d{4}-\d{2}-\d{2}))["']/gi
+
+    let bestHref = ''
+    let bestIso = ''
+    let lm
+    while ((lm = linkRe.exec(listHtml)) !== null) {
+      const href = lm[1]
+      const iso = lm[2]
+      if (!bestIso || iso > bestIso) {
+        bestIso = iso
+        bestHref = href
+      }
+    }
+    if (!bestHref || !bestIso) return null
+
+    const dRes = await fetch(`https://www.cagdasburdur.com${bestHref}`, {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+      signal: AbortSignal.timeout(10000),
+    })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+
+    const nextDataM = dHtml.match(/<script[^>]+id=["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i)
+    if (!nextDataM) return null
+    const nextJson = JSON.parse(nextDataM[1])
+
+    // JSON ağacı içinde `order` + `imageId` içeren aktif gazete sayfa dizisini bul
+    const findOrderedPages = (node) => {
+      if (!node || typeof node !== 'object') return null
+      if (Array.isArray(node)) {
+        if (
+          node.length >= 2 &&
+          node.every((el) => el && typeof el === 'object' && typeof el.order === 'number' && el.imageId && typeof el.imageId === 'object')
+        ) {
+          return node
+        }
+        for (const el of node) {
+          const found = findOrderedPages(el)
+          if (found) return found
+        }
+        return null
+      }
+      for (const k of Object.keys(node)) {
+        const found = findOrderedPages(node[k])
+        if (found) return found
+      }
+      return null
+    }
+
+    const rawPages = findOrderedPages(nextJson)
+    if (!rawPages || rawPages.length < 2) return null
+
+    const sorted = [...rawPages].sort((a, b) => (a.order || 0) - (b.order || 0))
+    const pages = []
+    for (let i = 0; i < sorted.length; i++) {
+      const imgObj = sorted[i]?.imageId
+      if (!imgObj) continue
+      const folder = String(imgObj.folder || '/gazete').replace(/\/+$/, '')
+      const file = imgObj.meta?.webp || imgObj.name
+      if (!file) continue
+      const fullUrl = `https://cdn.cagdasburdur.com${folder}/${file}`
+      pages.push({ page: i + 1, img: fullUrl, thumb: fullUrl })
+    }
+    if (pages.length < 2) return null
+
+    const displayDate = formatTurkishDate(bestIso)
+    return {
+      id: isBurdurunGucu ? `burdurungucu_${bestIso}` : `cagdasburdur_${bestIso}`,
+      name: isBurdurunGucu ? "Burdur'un Gücü" : 'Çağdaş Burdur',
+      title: isBurdurunGucu ? "Burdur'un Gücü Gazetesi" : 'Çağdaş Burdur Gazetesi',
+      date: displayDate,
+      thumb: pages[0].thumb,
+      pages,
+      pageCount: pages.length,
+    }
+  } catch (err) {
+    console.warn(`[gazeteler] ${isBurdurunGucu ? 'Burdurun Gucu' : 'Cagdas Burdur'} hatasi:`, String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+export async function fetchCagdasBurdur() {
+  return fetchCagdasBurdurPublication(false)
+}
+
+export async function fetchBurdurunGucu() {
+  return fetchCagdasBurdurPublication(true)
 }
 
 /**
@@ -6345,8 +6469,73 @@ export async function getMansetlerIndex(env, forceFresh = false) {
   return data
 }
 
+const HAMLE_CITY_SLUG_OVERRIDES = {
+  afyonkarahisar: 'afyon',
+  kahramanmaras: 'kahramanmaras',
+  sanliurfa: 'sanliurfa',
+}
+
+function normalizeMansetTitleKey(raw) {
+  return String(raw || '')
+    .toLocaleLowerCase('tr-TR')
+    .replace(/ç/g, 'c')
+    .replace(/ğ/g, 'g')
+    .replace(/ı/g, 'i')
+    .replace(/ö/g, 'o')
+    .replace(/ş/g, 's')
+    .replace(/ü/g, 'u')
+    .replace(/\bgazetesi\b|\bgazete\b|\bhaber\b/g, '')
+    .replace(/[^a-z0-9]/g, '')
+}
+
+function formatHamleDisplayName(raw) {
+  const clean = decodeEntities(raw).replace(/\s+/g, ' ').trim()
+  if (!clean) return ''
+  // Tümü büyük harf olan başlıkları okunaklı Başlık Düzeni'ne çevir
+  if (clean === clean.toLocaleUpperCase('tr-TR') && clean.length > 3) {
+    return clean
+      .toLocaleLowerCase('tr-TR')
+      .split(' ')
+      .map((w) => (w ? w[0].toLocaleUpperCase('tr-TR') + w.slice(1) : ''))
+      .join(' ')
+  }
+  return clean
+}
+
+async function fetchGazeteHamleCityItems(cleanCitySlug, todayIso) {
+  const baseCity = cleanCitySlug.replace(/-yerel-gazeteleri$/, '')
+  const hamleSlug = HAMLE_CITY_SLUG_OVERRIDES[baseCity] || baseCity
+  const compactDate = todayIso.replace(/-/g, '')
+  try {
+    const res = await fetch(`https://www.gazetehamle.com.tr/gazeteler/${hamleSlug}/`, {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+      signal: AbortSignal.timeout(7000),
+    })
+    if (!res.ok) return []
+    const html = await res.text()
+    const out = []
+    const seenCodes = new Set()
+    const cardRe = /<div class="item">[\s\S]*?<a[^>]+href=["']([^"']*gazete\.php\?i=(YYN-\d+))["'][\s\S]*?<div class="title">([^<]+)<\/div>/gi
+    let m
+    while ((m = cardRe.exec(html)) !== null) {
+      const code = m[2].toLowerCase()
+      const name = formatHamleDisplayName(m[3])
+      if (!name || /gazeteadi|white_thumb/i.test(name) || seenCodes.has(code)) continue
+      seenCodes.add(code)
+      out.push({
+        name,
+        full: `https://cdn.newsdata.com.tr/newsAPI/newspapers/${code}.jpg?d=${compactDate}`,
+        thumb: `https://cdn.newsdata.com.tr/newsAPI/newspapers/thumb/${code}.jpg?d=${compactDate}`,
+      })
+    }
+    return out
+  } catch {
+    return []
+  }
+}
+
 /**
- * Seçilen ilin yerel gazete manşet kapaklarını çeker ve D1'de önbellekler.
+ * Seçilen ilin yerel gazete manşet kapaklarını çeker (Kadraj + Gazete Hamle eksiklerini birleştirir) ve D1'de önbellekler.
  */
 export async function getMansetlerCity(env, citySlug, forceFresh = false) {
   const cleanSlug = String(citySlug || '').trim().toLowerCase()
@@ -6354,7 +6543,7 @@ export async function getMansetlerCity(env, citySlug, forceFresh = false) {
     throw new Error('Geçersiz il kodu')
   }
 
-  const CACHE_KEY = `kadraj_city_${cleanSlug}`
+  const CACHE_KEY = `kadraj_hamle_city_${cleanSlug}`
   const TTL_MS = 60 * 60 * 1000
   const todayIso = getTurkeyDate(0).iso
 
@@ -6370,23 +6559,47 @@ export async function getMansetlerCity(env, citySlug, forceFresh = false) {
     } catch {}
   }
 
-  const res = await fetch(`https://www.kadrajdergisi.com/gazeteler/${cleanSlug}`, {
-    headers: { 'User-Agent': UA, Accept: 'text/html' },
-  })
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
-  const html = await res.text()
+  const [kadrajRes, hamleItems] = await Promise.all([
+    fetch(`https://www.kadrajdergisi.com/gazeteler/${cleanSlug}`, {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+      signal: AbortSignal.timeout(8000),
+    }).catch(() => null),
+    fetchGazeteHamleCityItems(cleanSlug, todayIso),
+  ])
 
-  const localIdx = html.indexOf('hp-nph-group--local')
-  const natIdx = html.indexOf('hp-nph-group--national')
-  const localChunk = localIdx >= 0
-    ? html.slice(localIdx, natIdx > localIdx ? natIdx : undefined)
-    : ''
-  const items = localChunk ? parseKadrajCards(localChunk) : []
-  const labelM = localChunk.match(/<h3 class=["']hp-nph-label["']>([^<]+)<\/h3>/i)
+  let kadrajItems = []
+  let label = cleanSlug
+  if (kadrajRes && kadrajRes.ok) {
+    const html = await kadrajRes.text()
+    const localIdx = html.indexOf('hp-nph-group--local')
+    const natIdx = html.indexOf('hp-nph-group--national')
+    const localChunk = localIdx >= 0
+      ? html.slice(localIdx, natIdx > localIdx ? natIdx : undefined)
+      : ''
+    kadrajItems = localChunk ? parseKadrajCards(localChunk) : []
+    const labelM = localChunk.match(/<h3 class=["']hp-nph-label["']>([^<]+)<\/h3>/i)
+    if (labelM) label = decodeEntities(labelM[1]).trim()
+  }
+
+  // Kadraj + Gazete Hamle birleştirme (aynı gazete kodunu ve aynı normalize ismi tekilleştir)
+  const items = [...kadrajItems]
+  const seenCodes = new Set(
+    items.map((x) => (x.full || '').match(/(yyn-\d+)/i)?.[1]?.toLowerCase()).filter(Boolean),
+  )
+  const seenNames = new Set(items.map((x) => normalizeMansetTitleKey(x.name)).filter(Boolean))
+
+  for (const hi of hamleItems) {
+    const code = (hi.full || '').match(/(yyn-\d+)/i)?.[1]?.toLowerCase()
+    const nKey = normalizeMansetTitleKey(hi.name)
+    if ((code && seenCodes.has(code)) || (nKey && seenNames.has(nKey))) continue
+    if (code) seenCodes.add(code)
+    if (nKey) seenNames.add(nKey)
+    items.push(hi)
+  }
 
   const data = {
     citySlug: cleanSlug,
-    label: labelM ? decodeEntities(labelM[1]).trim() : cleanSlug,
+    label,
     items,
   }
 
