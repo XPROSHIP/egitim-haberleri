@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
 import { categories } from '../data/categories'
 import { useStore, type FeedMode } from '../lib/store'
 import { Icon } from './Icon'
-import { Logo } from './Logo'
+import { CorumLiveLogo } from './CorumLiveLogo'
 import { bus, EVENTS } from '../lib/bus'
 
 const MODE_KEYS: Record<FeedMode, string> = {
@@ -26,31 +26,21 @@ export function TopBar({
   onOpenDrawer,
   onOpenLogin,
   onOpenAssistant,
+  onOpenSearch,
 }: {
   onOpenDrawer: () => void
   onOpenLogin: () => void
   onOpenAssistant: () => void
+  onOpenSearch: () => void
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { resolvedTheme, setTheme, feedMode, setFeedMode, hiddenCategories, signedIn, user } = useStore()
-  const [searchOpen, setSearchOpen] = useState(false)
-  const [q, setQ] = useState('')
   const [modeOpen, setModeOpen] = useState(false)
-  const inputRef = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    if (searchOpen) inputRef.current?.focus()
-  }, [searchOpen])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === '/' && document.activeElement?.tagName !== 'INPUT') {
-        e.preventDefault()
-        setSearchOpen(true)
-      }
       if (e.key === 'Escape') {
-        setSearchOpen(false)
         setModeOpen(false)
       }
     }
@@ -76,63 +66,9 @@ export function TopBar({
           <Icon name="Menu" size={19} />
         </button>
 
-        <Logo />
+        <CorumLiveLogo />
 
-        {searchOpen ? (
-          <>
-            {/* Masaüstü: arama çubuğu başlık satırının yerini alır */}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (q.trim()) navigate(`/ara?q=${encodeURIComponent(q.trim())}`)
-                setSearchOpen(false)
-              }}
-              className="mx-auto hidden w-full max-w-md items-center gap-2 lg:flex"
-            >
-              <div className="flex w-full items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-2">
-                <Icon name="Search" size={16} className="shrink-0 text-faint" />
-                <input
-                  ref={inputRef}
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
-                  placeholder={t('common.searchPlaceholder')}
-                  className="w-full bg-transparent text-sm text-fg outline-none placeholder:text-faint"
-                />
-                <button type="button" onClick={() => setSearchOpen(false)} aria-label={t('common.close')}>
-                  <Icon name="X" size={16} className="text-faint transition hover:text-fg" />
-                </button>
-              </div>
-            </form>
-
-            {/* Mobil: başlığın altında açılan küçük panel (üst çubuk dar ekrana sığmıyor) */}
-            <div className="absolute inset-x-0 top-full z-50 border-b border-line bg-bg/97 px-3 py-2.5 backdrop-blur-xl lg:hidden">
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  if (q.trim()) navigate(`/ara?q=${encodeURIComponent(q.trim())}`)
-                  setSearchOpen(false)
-                }}
-                className="flex items-center gap-2"
-              >
-                <div className="flex w-full items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-2">
-                  <Icon name="Search" size={16} className="shrink-0 text-faint" />
-                  <input
-                    ref={inputRef}
-                    value={q}
-                    onChange={(e) => setQ(e.target.value)}
-                    placeholder={t('common.searchPlaceholder')}
-                    className="w-full bg-transparent text-sm text-fg outline-none placeholder:text-faint"
-                  />
-                  <button type="button" onClick={() => setSearchOpen(false)} aria-label={t('common.close')}>
-                    <Icon name="X" size={16} className="text-faint transition hover:text-fg" />
-                  </button>
-                </div>
-              </form>
-            </div>
-          </>
-        ) : (
-          <>
-            {/* Akış modu — seçili olan yuvarlatılmış beyaz dikdörtgen */}
+        {/* Akış modu — seçili olan yuvarlatılmış beyaz dikdörtgen */}
             <div className="relative ml-1 hidden shrink-0 sm:block">
               <button
                 type="button"
@@ -214,6 +150,19 @@ export function TopBar({
                       Köşe Yazıları
                     </button>
 
+                    {/* Manşetler kısayolu */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setModeOpen(false)
+                        navigate('/mansetler')
+                      }}
+                      className="flex w-full items-center gap-2.5 border-t border-line-soft px-3.5 py-2.5 text-sm text-fg transition hover:bg-surface-2"
+                    >
+                      <Icon name="BookOpen" size={16} />
+                      Manşetler
+                    </button>
+
                     {/* eGazete kısayolu */}
                     <button
                       type="button"
@@ -261,8 +210,6 @@ export function TopBar({
                 <Icon name="ChevronDown" size={13} />
               </NavLink>
             </nav>
-          </>
-        )}
 
         <div className="ml-auto flex shrink-0 items-center gap-0.5">
           <button
@@ -276,11 +223,15 @@ export function TopBar({
           </button>
           <button
             type="button"
-            onClick={() => setSearchOpen((v) => !v)}
+            onClick={onOpenSearch}
+            title="Ara (Ctrl+K)"
             aria-label={t('common.search')}
-            className="grid size-9 place-items-center rounded-full text-muted transition hover:text-fg"
+            className="flex h-9 items-center gap-1.5 rounded-full px-2 text-muted transition hover:text-fg"
           >
             <Icon name="Search" size={17} />
+            <kbd className="hidden rounded border border-line bg-surface px-1.5 py-0.5 text-[0.625rem] font-semibold text-faint xl:inline-block">
+              Ctrl K
+            </kbd>
           </button>
           <button
             type="button"
@@ -394,24 +345,22 @@ export function TopBar({
       </div>
 
       {/* Mobil kategori şeridi */}
-      {!searchOpen && (
-        <div className="no-scrollbar flex items-center gap-1 overflow-x-auto border-t border-line-soft px-3 py-2 lg:hidden">
-          {visible.map((c) => (
-            <NavLink
-              key={c.slug}
-              to={`/kategori/${c.slug}`}
-              className={({ isActive }) =>
-                clsx(
-                  'flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[0.78125rem] whitespace-nowrap transition',
-                  isActive ? 'bg-fg font-medium text-bg' : 'text-muted',
-                )
-              }
-            >
-              {c.name}
-            </NavLink>
-          ))}
-        </div>
-      )}
+      <div className="no-scrollbar flex items-center gap-1 overflow-x-auto border-t border-line-soft px-3 py-2 lg:hidden">
+        {visible.map((c) => (
+          <NavLink
+            key={c.slug}
+            to={`/kategori/${c.slug}`}
+            className={({ isActive }) =>
+              clsx(
+                'flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-[0.78125rem] whitespace-nowrap transition',
+                isActive ? 'bg-fg font-medium text-bg' : 'text-muted',
+              )
+            }
+          >
+            {c.name}
+          </NavLink>
+        ))}
+      </div>
     </header>
   )
 }

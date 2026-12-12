@@ -1148,6 +1148,62 @@ export default {
       return reply(results, 200)
     }
 
+    /* ── Çorum Merkez Canlı Hava Durumu & Diyanet Namaz Vakitleri ────────── */
+    if (url.pathname === '/api/corum-live' && request.method === 'GET') {
+      try {
+        const nowMs = Date.now()
+        if (globalThis.__corumLiveCache && nowMs - globalThis.__corumLiveCache.ts < 10 * 60 * 1000) {
+          return reply(globalThis.__corumLiveCache.data, 200, {
+            'cache-control': 'public, max-age=600, stale-while-revalidate=1800',
+          })
+        }
+        const [weatherRes, prayerRes] = await Promise.all([
+          fetch(
+            'https://api.open-meteo.com/v1/forecast?latitude=40.5506&longitude=34.9556&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=Europe%2FIstanbul&forecast_days=1',
+            { headers: { 'user-agent': 'EgitimHaberleri/1.0' } },
+          ).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+          fetch(
+            'https://api.aladhan.com/v1/timings?latitude=40.5506&longitude=34.9556&method=13',
+            { headers: { 'user-agent': 'EgitimHaberleri/1.0' } },
+          ).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        ])
+        const cleanHm = (s) => String(s || '').replace(/\s*\(.*\)$/, '').trim()
+        const t = prayerRes?.data?.timings || {}
+        const data = {
+          ok: true,
+          city: 'Çorum',
+          weather: weatherRes?.current
+            ? {
+                temp: Math.round(Number(weatherRes.current.temperature_2m)),
+                min: Math.round(Number(weatherRes.daily?.temperature_2m_min?.[0] ?? weatherRes.current.temperature_2m)),
+                max: Math.round(Number(weatherRes.daily?.temperature_2m_max?.[0] ?? weatherRes.current.temperature_2m)),
+                code: Number(weatherRes.current.weather_code ?? 0),
+                isDay: Number(weatherRes.current.is_day ?? 1) === 1,
+              }
+            : null,
+          prayer: t.Fajr
+            ? {
+                imsak: cleanHm(t.Fajr),
+                gunes: cleanHm(t.Sunrise),
+                ogle: cleanHm(t.Dhuhr),
+                ikindi: cleanHm(t.Asr),
+                aksam: cleanHm(t.Maghrib),
+                yatsi: cleanHm(t.Isha),
+              }
+            : null,
+          updatedAt: new Date().toISOString(),
+        }
+        if (data.weather || data.prayer) {
+          globalThis.__corumLiveCache = { ts: nowMs, data }
+        }
+        return reply(data, 200, {
+          'cache-control': 'public, max-age=600, stale-while-revalidate=1800',
+        })
+      } catch (err) {
+        return reply({ ok: false, error: String(err?.message ?? err) }, 502)
+      }
+    }
+
     /* ── Manşetler (Ulusal + 81 İl Yerel Gazeteleri) ─────────────────────── */
     if (url.pathname === '/api/mansetler' && request.method === 'GET') {
       const city = (url.searchParams.get('city') || '').trim()

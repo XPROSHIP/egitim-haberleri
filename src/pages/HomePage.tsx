@@ -1,16 +1,183 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
-import { useAllNews, useFeed, useMostRead } from '../lib/api'
+import type { NewsItem } from '../types'
+import { useAllNews, useFeed, useMostRead, audioUrlFor } from '../lib/api'
 import { useStore } from '../lib/store'
+import { useAudioQueue } from '../lib/audioQueue'
+import { cleanForTts } from '../lib/ttsText'
 import { interestScore, useInterests } from '../lib/interest'
 import { selectForYou } from '../lib/api'
 import { NewsCard } from '../components/NewsCard'
 import { StoryBar } from '../components/StoryBar'
 import { PushBanner } from '../components/PushBanner'
 import { Icon } from '../components/Icon'
-import { groupByDay } from '../lib/format'
+import { groupByDay, type Lang } from '../lib/format'
+
+const HERO_SLIDE_MS = 3000
+
+/** En son yayınlanan 5 haberi 3 saniyede bir sanatsal yatay kaydırma efektiyle döndürür; hover'da duraklar. */
+function HeroCarousel({ items, lang }: { items: NewsItem[]; lang: Lang }) {
+  const [active, setActive] = useState(0)
+  const [prev, setPrev] = useState<number | null>(null)
+  const [dir, setDir] = useState<1 | -1>(1)
+  const [paused, setPaused] = useState(false)
+  const clearTimerRef = useRef<number | null>(null)
+  const count = items.length
+
+  const safeActive = count > 0 ? active % count : 0
+  const firstId = items[0]?.id
+
+  useEffect(() => {
+    setActive(0)
+    setPrev(null)
+  }, [firstId])
+
+  const goTo = useCallback(
+    (nextIdx: number, direction: 1 | -1 = 1) => {
+      if (count <= 1) return
+      const normalized = ((nextIdx % count) + count) % count
+      setActive((curr) => {
+        const currNorm = curr % count
+        if (currNorm === normalized) return currNorm
+        setPrev(currNorm)
+        setDir(direction)
+        if (clearTimerRef.current) window.clearTimeout(clearTimerRef.current)
+        clearTimerRef.current = window.setTimeout(() => setPrev(null), 580)
+        return normalized
+      })
+    },
+    [count],
+  )
+
+  useEffect(() => {
+    return () => {
+      if (clearTimerRef.current) window.clearTimeout(clearTimerRef.current)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (paused || count <= 1) return
+    const id = window.setInterval(() => {
+      setActive((curr) => {
+        const currNorm = curr % count
+        const nextNorm = (currNorm + 1) % count
+        setPrev(currNorm)
+        setDir(1)
+        if (clearTimerRef.current) window.clearTimeout(clearTimerRef.current)
+        clearTimerRef.current = window.setTimeout(() => setPrev(null), 580)
+        return nextNorm
+      })
+    }, HERO_SLIDE_MS)
+    return () => window.clearInterval(id)
+  }, [paused, count])
+
+  if (count === 0) return null
+  if (count === 1) return <NewsCard item={items[0]} variant="hero" lang={lang} />
+
+  const currentItem = items[safeActive]
+  const prevItem = prev !== null && prev < count && prev !== safeActive ? items[prev] : null
+
+  return (
+    <div
+      className="group/carousel relative overflow-hidden rounded-2xl"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+    >
+      <div className="relative overflow-hidden rounded-2xl">
+        {/* Çıkan kart (sola / sağa derinlikle kayarak çıkar) */}
+        {prevItem && (
+          <div
+            key={`out-${prevItem.id}-${safeActive}`}
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-10"
+            style={{
+              animation: `${dir === 1 ? 'eh-hero-out-next' : 'eh-hero-out-prev'} 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards`,
+            }}
+          >
+            <NewsCard item={prevItem} variant="hero" lang={lang} />
+          </div>
+        )}
+
+        {/* Giren / aktif kart */}
+        <div
+          key={`in-${currentItem.id}-${safeActive}`}
+          className="relative z-20"
+          style={
+            prevItem
+              ? {
+                  animation: `${dir === 1 ? 'eh-hero-in-next' : 'eh-hero-in-prev'} 560ms cubic-bezier(0.22, 1, 0.36, 1) both`,
+                }
+              : undefined
+          }
+        >
+          <NewsCard item={currentItem} variant="hero" lang={lang} />
+        </div>
+      </div>
+
+      {/* Hover'da beliren zarif sol / sağ geçiş okları */}
+      <button
+        type="button"
+        aria-label="Önceki manşet"
+        onClick={(e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          goTo(safeActive - 1, -1)
+        }}
+        className="absolute top-1/2 left-3 z-30 grid size-9 -translate-y-1/2 place-items-center rounded-full bg-black/50 text-white/90 ring-1 ring-white/20 backdrop-blur-md opacity-0 transition-all duration-200 group-hover/carousel:opacity-100 hover:bg-black/75 hover:text-[#fde047] hover:ring-[#f5c451]/60"
+      >
+        <Icon name="ChevronLeft" size={18} />
+      </button>
+      <button
+        type="button"
+        aria-label="Sonraki manşet"
+        onClick={(e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          goTo(safeActive + 1, 1)
+        }}
+        className="absolute top-1/2 right-3 z-30 grid size-9 -translate-y-1/2 place-items-center rounded-full bg-black/50 text-white/90 ring-1 ring-white/20 backdrop-blur-md opacity-0 transition-all duration-200 group-hover/carousel:opacity-100 hover:bg-black/75 hover:text-[#fde047] hover:ring-[#f5c451]/60"
+      >
+        <Icon name="ChevronRight" size={18} />
+      </button>
+
+      {/* Sağ alt 5'li ilerleme çubuğu noktaları (hover'da duraklar) */}
+      <div className="absolute right-4 bottom-3.5 z-30 flex items-center gap-1.5 rounded-full bg-black/45 px-2.5 py-1.5 backdrop-blur-md ring-1 ring-white/15">
+        {items.map((n, i) => {
+          const isCurr = i === safeActive
+          return (
+            <button
+              key={n.id}
+              type="button"
+              aria-label={`Manşet ${i + 1}: ${n.title}`}
+              onClick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                goTo(i, i >= safeActive ? 1 : -1)
+              }}
+              className={clsx(
+                'relative h-1.5 overflow-hidden rounded-full transition-all duration-300',
+                isCurr ? 'w-7 bg-white/30' : 'w-1.5 bg-white/45 hover:bg-[#f5c451]',
+              )}
+            >
+              {isCurr && (
+                <span
+                  key={`prog-${n.id}-${safeActive}`}
+                  className="absolute inset-0 origin-left rounded-full bg-[#f5c451]"
+                  style={{
+                    animation: `eh-hero-dot-fill ${HERO_SLIDE_MS}ms linear forwards`,
+                    animationPlayState: paused ? 'paused' : 'running',
+                  }}
+                />
+              )}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
 
 const MODES = ['latest', 'featured', 'following', 'foryou'] as const
 
@@ -30,6 +197,7 @@ export function HomePage() {
   const { data, isLoading } = useAllNews()
   const { feedMode, setFeedMode, followed, likes, hideRead, readMarks, setHideRead, signedIn } =
     useStore()
+  const { startQueue } = useAudioQueue()
   const { data: interests = [] } = useInterests(signedIn)
 
   const list = useMemo(() => {
@@ -62,12 +230,11 @@ export function HomePage() {
   }, [data])
 
   const feed = list ?? items
-  // Kapak fotoğrafı büyük çözünürlükte olan haberi öne al
-  const hiRes = feed.find((n) => n.source.image?.startsWith('/img/'))
-  const heroIdx = hiRes ? feed.indexOf(hiRes) : 0
-  const hero = feed[heroIdx]
-  const side = feed.filter((_, i) => i !== heroIdx).slice(0, 2)
-  const rest = feed.filter((_, i) => i !== heroIdx)
+  // En son yayınlanan 5 haber dönüşümlü manşet slider'ında yer alır
+  const heroItems = feed.slice(0, 5)
+  const heroIds = new Set(heroItems.map((n) => n.id))
+  const side = (feed.length >= 7 ? feed.slice(5, 7) : feed.slice(1, 3))
+  const rest = feed.filter((n) => !heroIds.has(n.id))
 
   // Kademeli açılma: önce 20 haber, sonra "daha fazla" ile 20'şer artar.
   // Böylece sayfa dibindeki açıklamalara da kolayca ulaşılır.
@@ -114,6 +281,25 @@ export function HomePage() {
             <Icon name="Check" size={13} />
             {t('feed.hideRead')}
           </button>
+          <button
+            type="button"
+            disabled={feed.length === 0}
+            onClick={() => {
+              const tracks = feed.slice(0, 15).map((n) => ({
+                id: n.id,
+                title: n.title,
+                subtitle: n.source.name,
+                href: `/haber/${n.slug}`,
+                audioUrl: audioUrlFor(n) || undefined,
+                ttsText: cleanForTts(`${n.title}. ${(n.fullText && n.body?.length ? n.body : [n.excerpt]).join(' ')}`),
+              }))
+              startQueue(tracks, 0)
+            }}
+            className="flex shrink-0 items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-3 py-1.5 text-[0.75rem] font-semibold text-primary transition hover:bg-primary/20 disabled:opacity-40"
+          >
+            <Icon name="Headphones" size={13} />
+            Sırayla Dinle
+          </button>
           <div className="ml-auto flex shrink-0 items-center gap-4 text-[0.75rem] text-muted">
             <span className="hidden items-center gap-1.5 sm:flex">
               <Icon name="TrendingUp" size={14} />
@@ -157,12 +343,12 @@ export function HomePage() {
                   <Link
                     key={n.id}
                     to={`/haber/${n.slug}`}
-                    className="flex gap-3 rounded-lg p-1.5 transition hover:bg-surface-2"
+                    className="group flex gap-3 rounded-lg p-1.5 transition hover:bg-surface-2"
                   >
-                    <span className="w-5 shrink-0 text-center text-lg font-black text-faint/50">
+                    <span className="w-5 shrink-0 text-center text-lg font-black text-faint/50 transition-colors dark:group-hover:text-[#f5c451]">
                       {i + 1}
                     </span>
-                    <span className="line-clamp-2x text-[0.8125rem] leading-snug text-muted hover:text-fg">
+                    <span className="line-clamp-2x text-[0.8125rem] leading-snug text-muted transition-colors group-hover:text-fg dark:group-hover:text-[#fde047]">
                       {n.title}
                     </span>
                   </Link>
@@ -173,7 +359,7 @@ export function HomePage() {
 
           {/* Ana sütun */}
           <main className="order-1 min-w-0 lg:order-2">
-            <NewsCard item={hero} variant="hero" lang={lang} />
+            <HeroCarousel items={heroItems} lang={lang} />
 
             <StoryBar items={data ?? []} />
 

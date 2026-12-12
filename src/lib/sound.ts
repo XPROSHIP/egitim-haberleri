@@ -87,3 +87,48 @@ export function playClick() {
   osc.start(ac.currentTime)
   osc.stop(ac.currentTime + 0.035)
 }
+
+/** Story / kart değişiminde ipeksi hafif "woosh" geçiş sesi. */
+export function playWhoosh(direction: 1 | -1 = 1) {
+  const ac = audio()
+  if (!ac) return
+  lastSpecialSoundAt = performance.now()
+  try {
+    const dur = 0.17
+    const sr = ac.sampleRate
+    const len = Math.max(1, Math.floor(sr * dur))
+    const buf = ac.createBuffer(1, len, sr)
+    const ch = buf.getChannelData(0)
+    let last = 0
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1
+      last = (last + 0.08 * white) / 1.08
+      const env = Math.sin((i / len) * Math.PI)
+      ch[i] = last * env * 2.4
+    }
+    const src = ac.createBufferSource()
+    src.buffer = buf
+
+    const filter = ac.createBiquadFilter()
+    filter.type = 'bandpass'
+    filter.Q.value = 1.6
+    const t0 = ac.currentTime
+    if (direction >= 0) {
+      filter.frequency.setValueAtTime(340, t0)
+      filter.frequency.exponentialRampToValueAtTime(1450, t0 + dur * 0.55)
+      filter.frequency.exponentialRampToValueAtTime(520, t0 + dur)
+    } else {
+      filter.frequency.setValueAtTime(1250, t0)
+      filter.frequency.exponentialRampToValueAtTime(360, t0 + dur)
+    }
+
+    const gain = ac.createGain()
+    gain.gain.setValueAtTime(0.0001, t0)
+    gain.gain.exponentialRampToValueAtTime(0.09, t0 + dur * 0.35)
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur)
+
+    src.connect(filter).connect(gain).connect(ac.destination)
+    src.start(t0)
+    src.stop(t0 + dur + 0.02)
+  } catch {}
+}

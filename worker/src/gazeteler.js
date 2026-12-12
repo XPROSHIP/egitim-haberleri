@@ -5696,7 +5696,7 @@ export async function getGazeteler(env, forceFresh = false, requestedWave = 0) {
       const cachedNames = new Set((cachedData.data?.tam_sayi || []).map((g) => g.name))
       const cachedDergiNames = new Set((cachedData.data?.dergiler || []).map((d) => d.name))
       const anyNewWaveMissing =
-        ['Büyükliman Postası', 'Kıbrıs Star', 'Akdeniz Gazetesi'].some((n) => !cachedNames.has(n))
+        ['Büyükliman Postası', 'Kıbrıs Star', 'Akdeniz Gazetesi', 'Konya Pusula', 'Yarımada', 'Çökertme'].some((n) => !cachedNames.has(n))
 
       if (
         !forceFresh &&
@@ -5722,7 +5722,7 @@ export async function getGazeteler(env, forceFresh = false, requestedWave = 0) {
   const wave5Missing =
     ['Afyon Şehir', 'Aksaray Egemen', 'Körfez Gazetesi', 'Lider Gazetesi', 'Batman Gazetesi', 'Pusula Gazetesi', 'Denizli Güneş', 'Merhaba Gazetesi', 'Kastamonu İstiklal'].some((n) => !existingNames.has(n)) ||
     ['Aynen Dergi', 'Şehir Kültür Sanat', 'Yeşilay Dergisi', 'Mavi Kırlangıç', 'Karanfil Dergisi'].some((n) => !existingDergiNames.has(n))
-  const wave6Missing = ['Gazete Kayseri', 'Muşkara Haber', 'Ürgüp Haber', 'Niğde Günaydın', 'Büyükliman Postası', 'Kıbrıs Star', 'Akdeniz Gazetesi', 'Çağdaş Burdur', "Burdur'un Gücü", 'Yeni Şafak'].some((n) => !existingNames.has(n))
+  const wave6Missing = ['Gazete Kayseri', 'Muşkara Haber', 'Ürgüp Haber', 'Niğde Günaydın', 'Büyükliman Postası', 'Kıbrıs Star', 'Akdeniz Gazetesi', 'Çağdaş Burdur', "Burdur'un Gücü", 'Yeni Şafak', 'Konya Pusula', 'Yarımada', 'Çökertme'].some((n) => !existingNames.has(n))
   const waveTimestamps = { ...(cachedData?.waveTimestamps || {}) }
   const oldestWave = [1, 2, 3, 4, 5, 6].reduce((best, w) =>
     Number(waveTimestamps[w] || 0) < Number(waveTimestamps[best] || 0) ? w : best,
@@ -5765,6 +5765,7 @@ export async function getGazeteler(env, forceFresh = false, requestedWave = 0) {
   let gazeteKayseri = null, muskaraHaber = null, urgupHaber = null, nigdeGunaydin = null
   let buyuklimanPostasi = null, kibrisStar = null, akdenizGazetesi = null
   let cagdasBurdur = null, burdurunGucu = null, yeniSafak = null
+  let konyaPusula = null, yarimada = null, cokertme = null
   let giresunOncu = null, yesilGiresun = null, giresunIleri = null
   let hakimiyet = null, corumhaber = null
   let somuncuDergiler = [], diyanetDergiler = [], tubitakDergiler = [], bilimkurguDergi = [], egitimStoreDergiler = [], teoriDergi = []
@@ -5943,6 +5944,9 @@ export async function getGazeteler(env, forceFresh = false, requestedWave = 0) {
       burdurunGucu,
       kesinKarar,
       yeniSafak,
+      konyaPusula,
+      yarimada,
+      cokertme,
     ] = await batchAll([
       () => fetchGazeteKayseri().catch(() => null),
       () => fetchMuskaraHaber().catch(() => null),
@@ -5955,6 +5959,9 @@ export async function getGazeteler(env, forceFresh = false, requestedWave = 0) {
       () => fetchBurdurunGucu().catch(() => null),
       () => fetchKesinKarar().catch(() => null),
       () => fetchYeniSafak().catch(() => null),
+      () => fetchKonyaPusula().catch(() => null),
+      () => fetchYarimada().catch(() => null),
+      () => fetchCokertme().catch(() => null),
     ], 4)
   }
 
@@ -6027,6 +6034,9 @@ export async function getGazeteler(env, forceFresh = false, requestedWave = 0) {
     cagdasBurdur || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Çağdaş Burdur'),
     burdurunGucu || cachedData?.data?.tam_sayi?.find((g) => g.name === "Burdur'un Gücü"),
     yeniSafak || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Yeni Şafak'),
+    konyaPusula || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Konya Pusula'),
+    yarimada || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Yarımada'),
+    cokertme || cachedData?.data?.tam_sayi?.find((g) => g.name === 'Çökertme'),
   ]
     .filter((g) => g && (g.pdf || (Array.isArray(g.pages) && g.pages.length > 0)))
     .map(sanitizeTamSayiItem)
@@ -6480,10 +6490,162 @@ export async function fetchYeniSafak() {
 }
 
 /**
- * Kadraj Dergisi / HaberPanelim üzerinden tüm ulusal gazete manşetlerini ve 81 il listesini döner.
+ * Pusula Gazetesi (Konya — haftalık, pusulahaber.com.tr/egazete)
+ * Güncel sayıyı tüm JPG sayfalarıyla (genellikle 12-13 sayfa) çeker.
+ */
+export async function fetchKonyaPusula() {
+  const MONTH_MAP = {
+    ocak: '01', subat: '02', mart: '03', nisan: '04', mayis: '05', haziran: '06',
+    temmuz: '07', agustos: '08', eylul: '09', ekim: '10', kasim: '11', aralik: '12',
+  }
+  try {
+    const res = await fetch('https://www.pusulahaber.com.tr/egazete/pusula-gazetesi-1.htm', {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+      signal: AbortSignal.timeout(10000),
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+    const m = html.match(/href=["'](\/egazete\/pusula-gazetesi\/([^"']+-(\d+))\.htm)["']/i)
+    if (!m) return null
+    const href = m[1]
+    const slugPart = m[2].toLowerCase()
+    const issueId = m[3]
+
+    const curYear = Number(getTurkeyDate(0).iso.slice(0, 4))
+    let isoDate = getTurkeyDate(0).iso
+    const dm = slugPart.match(/(\d{1,2})-(ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik)(?:-(\d{4}))?/)
+    if (dm && MONTH_MAP[dm[2]]) {
+      const yr = dm[3] ? Number(dm[3]) : curYear
+      isoDate = `${yr}-${MONTH_MAP[dm[2]]}-${String(dm[1]).padStart(2, '0')}`
+    }
+
+    const dRes = await fetch(`https://www.pusulahaber.com.tr${href}`, {
+      headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://www.pusulahaber.com.tr/egazete/pusula-gazetesi-1.htm' },
+      signal: AbortSignal.timeout(10000),
+    })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+    const imgMatches = [...dHtml.matchAll(new RegExp(`https:\\/\\/d\\.pusulahaber\\.com\\.tr\\/gazette\\/${issueId}\\/(\\d+)\\.jpg`, 'gi'))]
+    const pageNums = [...new Set(imgMatches.map((x) => Number(x[1])).filter((n) => n > 0))].sort((a, b) => a - b)
+    if (pageNums.length === 0) return null
+
+    const pages = pageNums.map((p) => ({
+      page: p,
+      img: `https://d.pusulahaber.com.tr/gazette/${issueId}/${p}.jpg`,
+      thumb: `https://d.pusulahaber.com.tr/gazette/${issueId}/${p}_s.jpg`,
+    }))
+    return {
+      id: `konyapusula_${issueId}`,
+      name: 'Konya Pusula',
+      title: 'Pusula Gazetesi (Konya)',
+      date: formatTurkishDate(isoDate),
+      thumb: `https://d.pusulahaber.com.tr/gazette/${issueId}/1.jpg`,
+      pdf: '',
+      pageCount: pages.length,
+      pages,
+    }
+  } catch (err) {
+    console.warn('[gazeteler] Konya Pusula hatasi:', String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+/**
+ * KurumsalX / wow_book e-Gazete platformu (Yarımada ve Çökertme — Muğla/Bodrum).
+ * Sayı sayfasında doğrudan PDF varsa PDF, yoksa `<div id="book">` içindeki tüm sayfa görsellerini döner.
+ */
+async function fetchKurumsalxGazete({ idPrefix, name, title, baseUrl }) {
+  try {
+    const res = await fetch(`${baseUrl}/e-gazete/`, {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+      signal: AbortSignal.timeout(10000),
+    })
+    if (!res.ok) return null
+    const html = await res.text()
+    const cardRe = /<a[^>]+href=["']?(\/e-gazete\/(\d+-\d+))["']?[^>]*>[\s\S]*?<img[^>]+src=['"]([^'"]+)['"][\s\S]*?<\/a>/i
+    const m = html.match(cardRe)
+    if (!m) return null
+    const issuePath = m[1]
+    const issueId = m[2]
+    const rawThumb = m[3]
+    const thumb = rawThumb.startsWith('http') ? rawThumb : `${baseUrl}${rawThumb}`
+
+    let isoDate = getTurkeyDate(0).iso
+    const pathDate = rawThumb.match(/\/resimler\/(\d{4})-(\d{2})\/(\d{2})\//)
+    if (pathDate) {
+      isoDate = `${pathDate[1]}-${pathDate[2]}-${pathDate[3]}`
+    } else {
+      const h3Date = m[0].match(/(\d{2})\.(\d{2})\.(\d{4})/)
+      if (h3Date) isoDate = `${h3Date[3]}-${h3Date[2]}-${h3Date[1]}`
+    }
+
+    const dRes = await fetch(`${baseUrl}${issuePath}`, {
+      headers: { 'User-Agent': UA, Accept: 'text/html', Referer: `${baseUrl}/e-gazete/` },
+      signal: AbortSignal.timeout(10000),
+    })
+    if (!dRes.ok) return null
+    const dHtml = await dRes.text()
+
+    const pdfM = dHtml.match(/pdf\s*:\s*['"]([^'"]+\.pdf)['"]/i)
+    if (pdfM) {
+      const pdfUrl = pdfM[1].startsWith('http') ? pdfM[1] : `${baseUrl}${pdfM[1]}`
+      return {
+        id: `${idPrefix}_${issueId}`,
+        name,
+        title,
+        date: formatTurkishDate(isoDate),
+        thumb,
+        pdf: pdfUrl,
+      }
+    }
+
+    const bookMatch = dHtml.match(/<div[^>]+id=["']book["'][^>]*>([\s\S]*?)<\/div>\s*<\/div>/i)
+    const bookChunk = bookMatch ? bookMatch[1] : dHtml
+    const imgs = [...bookChunk.matchAll(/<img[^>]+src=["'](\/resimler\/[^"']+\.(?:webp|jpg|jpeg|png))["']/gi)]
+      .map((x) => `${baseUrl}${x[1]}`)
+    const uniqueImgs = [...new Set(imgs)]
+    if (uniqueImgs.length === 0) return null
+
+    const pages = uniqueImgs.map((u, idx) => ({ page: idx + 1, img: u, thumb: u }))
+    return {
+      id: `${idPrefix}_${issueId}`,
+      name,
+      title,
+      date: formatTurkishDate(isoDate),
+      thumb: uniqueImgs[0] || thumb,
+      pdf: '',
+      pageCount: pages.length,
+      pages,
+    }
+  } catch (err) {
+    console.warn(`[gazeteler] ${name} hatasi:`, String(err?.message ?? err).slice(0, 100))
+    return null
+  }
+}
+
+export async function fetchYarimada() {
+  return fetchKurumsalxGazete({
+    idPrefix: 'yarimada',
+    name: 'Yarımada',
+    title: 'Yarımada Gazetesi (Bodrum)',
+    baseUrl: 'https://yarimadagazetesi.com',
+  })
+}
+
+export async function fetchCokertme() {
+  return fetchKurumsalxGazete({
+    idPrefix: 'cokertme',
+    name: 'Çökertme',
+    title: 'Çökertme Gazetesi (Bodrum)',
+    baseUrl: 'https://cokertmegazetesi.com',
+  })
+}
+
+/**
+ * Kadraj Dergisi / HaberPanelim üzerinden tüm ulusal gazete manşetlerini ve 81 il + Kıbrıs listesini döner.
  */
 export async function getMansetlerIndex(env, forceFresh = false) {
-  const CACHE_KEY = 'kadraj_mansetler_index_v1'
+  const CACHE_KEY = 'kadraj_mansetler_index_v2'
   const TTL_MS = 60 * 60 * 1000
   const trDate = getTurkeyDate(0)
   const todayIso = trDate.iso
@@ -6520,6 +6682,10 @@ export async function getMansetlerIndex(env, forceFresh = false) {
     if (!slug || !name || seenSlugs.has(slug)) continue
     seenSlugs.add(slug)
     cities.push({ id: om[1], name, slug })
+  }
+  if (!seenSlugs.has('kibris-yerel-gazeteleri')) {
+    seenSlugs.add('kibris-yerel-gazeteleri')
+    cities.push({ id: 'kibris', name: 'Kıbrıs', slug: 'kibris-yerel-gazeteleri' })
   }
   cities.sort((a, b) => a.name.localeCompare(b.name, 'tr'))
 
@@ -6622,6 +6788,60 @@ export async function getMansetlerCity(env, citySlug, forceFresh = false) {
   const cleanSlug = String(citySlug || '').trim().toLowerCase()
   if (!/^[a-z0-9-]+-yerel-gazeteleri$/.test(cleanSlug)) {
     throw new Error('Geçersiz il kodu')
+  }
+
+  // Kıbrıs (KKTC) manşetleri — bugunkibris.com/gazete-mansetleri/ (cdn.bugunkibris.com)
+  if (cleanSlug === 'kibris-yerel-gazeteleri') {
+    const KIBRIS_CACHE_KEY = 'kibris_mansetler_city_v1'
+    const TTL_MS = 60 * 60 * 1000
+    const todayIso = getTurkeyDate(0).iso
+    if (!forceFresh && env?.DB) {
+      try {
+        const row = await env.DB.prepare('SELECT value FROM system_settings WHERE key = ?').bind(KIBRIS_CACHE_KEY).first()
+        if (row?.value) {
+          const parsed = JSON.parse(row.value)
+          if (parsed.iso === todayIso && Date.now() - (parsed.ts || 0) < TTL_MS && parsed.data?.items?.length) {
+            return parsed.data
+          }
+        }
+      } catch {}
+    }
+
+    const res = await fetch('https://bugunkibris.com/gazete-mansetleri/', {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+      signal: AbortSignal.timeout(10000),
+    })
+    if (!res.ok) throw new Error(`Bugün Kıbrıs HTTP ${res.status}`)
+    const html = await res.text()
+    const items = []
+    const seen = new Set()
+    const cardRe = /data-cover=["'](https:\/\/cdn\.bugunkibris\.com\/[^"']+)["'][^>]*data-title=["']([^"']+)["']/gi
+    let km
+    while ((km = cardRe.exec(html)) !== null) {
+      const cover = km[1].trim()
+      let title = decodeEntities(km[2]).trim()
+      if (/^bagimsiz$/i.test(title)) title = 'Bağımsız'
+      if (!cover || !title || seen.has(cover)) continue
+      seen.add(cover)
+      items.push({ name: title, full: cover, thumb: cover })
+    }
+
+    const data = {
+      citySlug: cleanSlug,
+      label: 'Kıbrıs Gazete Manşetleri',
+      items,
+    }
+    if (env?.DB && items.length > 0) {
+      try {
+        await env.DB.prepare(
+          `INSERT INTO system_settings (key, value) VALUES (?, ?)
+           ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+        )
+          .bind(KIBRIS_CACHE_KEY, JSON.stringify({ ts: Date.now(), iso: todayIso, data }))
+          .run()
+      } catch {}
+    }
+    return data
   }
 
   const CACHE_KEY = `kadraj_hamle_city_${cleanSlug}`

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import clsx from 'clsx'
 import { ArrowLeft, ArrowRight, Maximize2 } from 'lucide-react'
 import { useAllNews, useArticle, useRelated, countView } from '../lib/api'
 import { recordInterest } from '../lib/interest'
@@ -15,28 +16,29 @@ import { NewsCard } from '../components/NewsCard'
 import { Icon } from '../components/Icon'
 import { CommentSection, EngagementBar } from '../components/Engagement'
 import { AudioReader } from '../components/AudioReader'
+import {
+  ReadingComfortBar,
+  ResumeScrollBanner,
+  useReaderComfort,
+} from '../components/ReadingComfortBar'
 
 export function ArticlePage() {
   const { slug } = useParams()
   const navigate = useNavigate()
   const { t } = useTranslation()
-  const { item, isLoading } = useArticle(slug)
+  const { item, isLoading, isBodyLoading } = useArticle(slug)
   const { data } = useAllNews()
   const related = useRelated(item)
   const { markRead, signedIn } = useStore()
   const [views, setViews] = useState<number | null>(null)
-  const [scrollProgress, setScrollProgress] = useState(0)
-
-  useEffect(() => {
-    const onScroll = () => {
-      const total = document.documentElement.scrollHeight - window.innerHeight
-      if (total > 0) {
-        setScrollProgress(Math.min(1, Math.max(0, window.scrollY / total)))
-      }
-    }
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [])
+  const {
+    fontSize,
+    setFontSize,
+    scrollProgress,
+    resumeY,
+    jumpToSaved,
+    dismissResume,
+  } = useReaderComfort(slug ? `article_${slug}` : undefined)
 
   useEffect(() => {
     if (item) markRead(item.id)
@@ -193,8 +195,18 @@ export function ArticlePage() {
           </div>
 
           {/* Haberi dinle / Ses oynatıcı (başlık ve sürenin hemen altında) */}
-          <div className="mt-5">
+          <div className="mt-5 space-y-3">
             <AudioReader item={item} />
+            <ReadingComfortBar
+              fontSize={fontSize}
+              onFontSizeChange={setFontSize}
+              progress={scrollProgress}
+            />
+            <ResumeScrollBanner
+              resumeY={resumeY}
+              onJump={jumpToSaved}
+              onDismiss={dismissResume}
+            />
           </div>
 
           {hasImage && (
@@ -213,15 +225,33 @@ export function ArticlePage() {
 
           {/* Tam metin — kaynaktan alındıysa başlık, değilse özet gövdesi.
               Kaynak bilgisi metnin sonundaki bağlantıda veriliyor. */}
-          <div className="article-prose mt-8 space-y-5">
-            {item.body.map((p, i) =>
-              p.startsWith('## ') ? (
-                <h2 key={i} className="text-lg font-bold tracking-tight text-fg sm:text-xl">
-                  {p.slice(3).trim()}
-                </h2>
-              ) : (
-                <p key={i}>{p}</p>
-              ),
+          <div
+            className={clsx(
+              'article-prose mt-8 space-y-5',
+              fontSize === 'normal' && '[&_p]:!text-[0.9375rem] sm:[&_p]:!text-base',
+              fontSize === 'large' && '[&_p]:!text-[1.0625rem] sm:[&_p]:!text-[1.1875rem]',
+              fontSize === 'huge' && '[&_p]:!text-[1.1875rem] sm:[&_p]:!text-[1.3125rem]',
+            )}
+          >
+            {item.body.length > 0 ? (
+              item.body.map((p, i) =>
+                p.startsWith('## ') ? (
+                  <h2 key={i} className="text-lg font-bold tracking-tight text-fg sm:text-xl">
+                    {p.slice(3).trim()}
+                  </h2>
+                ) : (
+                  <p key={i}>{p}</p>
+                ),
+              )
+            ) : isBodyLoading ? (
+              <div className="space-y-3 py-2">
+                <div className="skeleton h-4 w-full rounded" />
+                <div className="skeleton h-4 w-11/12 rounded" />
+                <div className="skeleton h-4 w-full rounded" />
+                <div className="skeleton h-4 w-4/5 rounded" />
+              </div>
+            ) : (
+              <p>{item.excerpt}</p>
             )}
           </div>
 

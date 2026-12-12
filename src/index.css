@@ -267,6 +267,28 @@ html[data-reader-font='serif'] .article-prose h2 {
 ::selection {
   background: color-mix(in srgb, var(--accent) 40%, transparent);
 }
+.dark ::selection,
+:root:not(.light):not(.sepia) ::selection {
+  background: rgba(250, 204, 21, 0.36);
+  color: #fffef0;
+}
+
+/* Koyu temada Altın / Parlak Sarı etkileşim vurguları */
+.dark a.text-primary:hover,
+.dark button.text-primary:hover,
+.dark .article-prose a:hover,
+.dark .hover\:text-primary:hover,
+.dark .group:hover .group-hover\:text-primary {
+  color: #f5c451 !important;
+}
+.dark .hover\:text-fg:hover,
+.dark .group:hover .group-hover\:text-fg {
+  color: #fde047 !important;
+}
+.dark .hover\:border-primary\/30:hover,
+.dark .hover\:border-primary\/50:hover {
+  border-color: rgba(245, 196, 81, 0.45) !important;
+}
 
 * {
   scrollbar-width: thin;
@@ -440,6 +462,77 @@ html[data-reader-font='serif'] .article-prose h2 {
 }
 
 @keyframes story-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes eh-story-next {
+  from {
+    opacity: 0.25;
+    transform: translate3d(42px, 0, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes eh-story-prev {
+  from {
+    opacity: 0.25;
+    transform: translate3d(-42px, 0, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes eh-hero-in-next {
+  from {
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes eh-hero-out-next {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0.28;
+    transform: translate3d(-32%, 0, 0) scale(0.965);
+  }
+}
+
+@keyframes eh-hero-in-prev {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes eh-hero-out-prev {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0.28;
+    transform: translate3d(32%, 0, 0) scale(0.965);
+  }
+}
+
+@keyframes eh-hero-dot-fill {
   from {
     transform: scaleX(0);
   }

@@ -81,7 +81,7 @@ function QuickActions({ item }: { item: NewsItem }) {
   const [pop, setPop] = useState(0)
 
   const btn =
-    'grid size-8 place-items-center rounded-full bg-black/45 text-white ring-1 ring-white/15 backdrop-blur-md transition-all duration-150 hover:bg-black/70 active:scale-90'
+    'grid size-8 place-items-center rounded-full bg-black/45 text-white ring-1 ring-white/15 backdrop-blur-md transition-all duration-150 hover:bg-black/70 dark:hover:text-[#fde047] dark:hover:ring-[#f5c451]/60 active:scale-90'
 
   const onLike = async (e: React.MouseEvent) => {
     e.preventDefault()
@@ -202,7 +202,7 @@ export function NewsCard({
             <CategoryBadge slug={item.category} size="sm" overlay />
             <h2
               className={clsx(
-                'mt-2.5 font-bold tracking-tight text-white transition-colors group-hover:text-white/95',
+                'mt-2.5 font-bold tracking-tight text-white transition-colors group-hover:text-white/95 dark:group-hover:text-[#f5c451]',
                 isHero
                   ? 'text-xl leading-[1.2] sm:text-[1.75rem]'
                   : 'line-clamp-3x text-[0.9375rem] leading-[1.28]',

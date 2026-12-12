@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom'
 import clsx from 'clsx'
 import {
@@ -9,6 +9,21 @@ import {
 } from '../lib/api'
 import type { ColumnArticle } from '../types'
 import { Icon } from '../components/Icon'
+import {
+  ColumnAudioReader,
+  tokenizeParagraph,
+  type ActiveWord,
+} from '../components/ColumnAudioReader'
+import {
+  ReadingComfortBar,
+  ResumeScrollBanner,
+  useReaderComfort,
+} from '../components/ReadingComfortBar'
+import { useAudioQueue } from '../lib/audioQueue'
+
+const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
+const resolveAuthorImg = (src?: string | null) =>
+  src && src.startsWith('/img/') && API_BASE ? `${API_BASE}${src}` : src || ''
 
 export function KosePage() {
   const { slug } = useParams<{ slug?: string }>()
@@ -22,6 +37,7 @@ export function KosePage() {
 
 function ColumnList() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const { startQueue } = useAudioQueue()
   const initialQ = searchParams.get('q') || searchParams.get('tag') || ''
   const initialAuthor = searchParams.get('author') || ''
 
@@ -85,8 +101,27 @@ function ColumnList() {
             </p>
           </div>
 
-          {/* Arama Kutusu */}
-          <div className="relative w-full md:w-72">
+          {/* Arama Kutusu + Sırayla Dinle */}
+          <div className="flex w-full flex-wrap items-center gap-2 md:w-auto">
+            <button
+              type="button"
+              disabled={articles.length === 0}
+              onClick={() => {
+                const tracks = articles.slice(0, 15).map((a) => ({
+                  id: a.id,
+                  title: a.title,
+                  subtitle: `${a.author_name} · ${a.source_name}`,
+                  href: `/kose/${a.slug}`,
+                  ttsText: `${a.title}. ${a.author_name}. ${(a.body && a.body.length > 0 ? a.body.join(' ') : a.excerpt) || ''}`,
+                }))
+                startQueue(tracks, 0)
+              }}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-3.5 py-2 text-xs font-semibold text-primary transition hover:bg-primary/20 disabled:opacity-40"
+            >
+              <Icon name="Headphones" size={14} />
+              Sırayla Dinle
+            </button>
+            <div className="relative flex-1 md:w-64 md:flex-none">
             <Icon
               name="Search"
               size={16}
@@ -108,6 +143,7 @@ function ColumnList() {
                 <Icon name="X" size={14} />
               </button>
             )}
+            </div>
           </div>
         </div>
 
@@ -233,14 +269,14 @@ function ColumnCard({ item }: { item: ColumnArticle }) {
   })
 
   return (
-    <article className="group flex flex-col justify-between rounded-2xl border border-line bg-surface p-5 transition hover:border-line-soft hover:shadow-lg hover:shadow-black/5 dark:hover:shadow-black/20">
+    <article className="gold-beam-card group flex flex-col justify-between rounded-2xl border border-line bg-surface p-5 transition hover:border-line-soft hover:shadow-lg hover:shadow-black/5 dark:hover:shadow-black/20">
       <div>
         {/* Yazar ve Kaynak Bilgisi */}
         <div className="mb-3.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             {item.author_image ? (
               <img
-                src={item.author_image}
+                src={resolveAuthorImg(item.author_image)}
                 alt={item.author_name}
                 className="size-10 shrink-0 rounded-full border border-line object-cover"
                 loading="lazy"
@@ -269,7 +305,7 @@ function ColumnCard({ item }: { item: ColumnArticle }) {
 
         {/* Yazı Başlığı */}
         <Link to={`/kose/${item.slug}`} className="block">
-          <h3 className="font-display text-lg font-bold leading-snug text-fg transition group-hover:text-primary">
+          <h3 className="font-display text-lg font-bold leading-snug text-fg transition group-hover:text-primary dark:group-hover:text-[#f5c451]">
             {item.title}
           </h3>
         </Link>
@@ -301,7 +337,7 @@ function ColumnCard({ item }: { item: ColumnArticle }) {
         <time dateTime={item.published_at}>{dateFormatted}</time>
         <Link
           to={`/kose/${item.slug}`}
-          className="inline-flex items-center gap-1 font-semibold text-primary transition hover:underline"
+          className="inline-flex items-center gap-1 font-semibold text-primary transition hover:underline dark:hover:text-[#f5c451]"
         >
           Yazıyı Oku
           <Icon name="ArrowRight" size={14} />
@@ -316,8 +352,28 @@ function ColumnDetail({ slug }: { slug: string }) {
   const { data: item, isLoading, error } = useColumnArticle(slug)
   const [likes, setLikes] = useState<number>(0)
   const [liked, setLiked] = useState<boolean>(false)
-  const [fontSize, setFontSize] = useState<'normal' | 'large' | 'huge'>('large')
+  const {
+    fontSize,
+    setFontSize,
+    scrollProgress,
+    resumeY,
+    jumpToSaved,
+    dismissResume,
+  } = useReaderComfort(`kose_${slug}`)
   const [copied, setCopied] = useState<boolean>(false)
+  const [activeWord, setActiveWord] = useState<ActiveWord | null>(null)
+  const [jumpRequest, setJumpRequest] = useState<{ paraIdx: number; nonce: number } | null>(null)
+
+  const paragraphs = useMemo(() => {
+    if (!item) return []
+    if (item.body && item.body.length > 0) return item.body
+    return item.excerpt ? [item.excerpt] : []
+  }, [item])
+
+  const tokenizedParagraphs = useMemo(
+    () => paragraphs.map((p) => tokenizeParagraph(p)),
+    [paragraphs],
+  )
 
   useEffect(() => {
     if (item) setLikes(item.likes || 0)
@@ -387,8 +443,15 @@ function ColumnDetail({ slug }: { slug: string }) {
 
   return (
     <article className="mx-auto max-w-[840px] px-4 py-8 sm:py-12">
+      <div className="fixed top-0 left-0 right-0 z-50 h-1 bg-transparent pointer-events-none">
+        <div
+          className="h-full bg-gradient-to-r from-primary via-accent to-primary transition-[width] duration-100 ease-out"
+          style={{ width: `${Math.round(scrollProgress * 100)}%` }}
+        />
+      </div>
+
       {/* Üst Gezinme */}
-      <div className="mb-6 flex items-center justify-between border-b border-line pb-4">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
         <button
           type="button"
           onClick={() => navigate('/kose')}
@@ -398,53 +461,24 @@ function ColumnDetail({ slug }: { slug: string }) {
           Köşe Yazılarına Dön
         </button>
 
-        {/* Yazı Boyutu Seçici */}
-        <div className="flex items-center gap-1 text-xs">
-          <span className="text-muted mr-1">Boyut:</span>
-          <button
-            type="button"
-            onClick={() => setFontSize('normal')}
-            className={clsx(
-              'size-7 rounded border font-medium transition',
-              fontSize === 'normal'
-                ? 'border-primary bg-primary text-white'
-                : 'border-line text-muted hover:text-fg'
-            )}
-          >
-            A
-          </button>
-          <button
-            type="button"
-            onClick={() => setFontSize('large')}
-            className={clsx(
-              'size-7 rounded border text-sm font-bold transition',
-              fontSize === 'large'
-                ? 'border-primary bg-primary text-white'
-                : 'border-line text-muted hover:text-fg'
-            )}
-          >
-            A+
-          </button>
-          <button
-            type="button"
-            onClick={() => setFontSize('huge')}
-            className={clsx(
-              'size-7 rounded border text-base font-black transition',
-              fontSize === 'huge'
-                ? 'border-primary bg-primary text-white'
-                : 'border-line text-muted hover:text-fg'
-            )}
-          >
-            A++
-          </button>
-        </div>
+        <ReadingComfortBar
+          fontSize={fontSize}
+          onFontSizeChange={setFontSize}
+          progress={scrollProgress}
+        />
       </div>
+
+      <ResumeScrollBanner
+        resumeY={resumeY}
+        onJump={jumpToSaved}
+        onDismiss={dismissResume}
+      />
 
       {/* Yazar Profil Kartı (Gazete Sütunu Başlığı) */}
       <div className="mb-8 flex items-center gap-4 rounded-2xl border border-line bg-surface p-4 sm:p-5">
         {item.author_image ? (
           <img
-            src={item.author_image}
+            src={resolveAuthorImg(item.author_image)}
             alt={item.author_name}
             className="size-16 sm:size-20 shrink-0 rounded-full border-2 border-primary/20 object-cover shadow-sm"
             referrerPolicy="no-referrer"
@@ -488,6 +522,15 @@ function ColumnDetail({ slug }: { slug: string }) {
         </div>
       )}
 
+      {/* Canlı Sesli Okuma (Edge Neural TTS · Sıfır Depolama · Kelime Takibi) */}
+      <ColumnAudioReader
+        paragraphs={paragraphs}
+        activeWord={activeWord}
+        onActiveWordChange={setActiveWord}
+        jumpRequest={jumpRequest}
+        className="my-6"
+      />
+
       {/* Makale Gövdesi: .article-prose sınıfı ile iki yana yaslı, drop-cap ve ayarlardaki font (Modern/Klasik/El Yazısı) ile tam uyumlu */}
       <div
         className={clsx(
@@ -498,19 +541,58 @@ function ColumnDetail({ slug }: { slug: string }) {
         )}
         lang="tr"
       >
-        {item.body && item.body.length > 0 ? (
-          item.body.map((paragraph, idx) =>
-            paragraph.startsWith('## ') ? (
-              <h2 key={idx} className="text-lg font-bold tracking-tight text-fg sm:text-xl">
-                {paragraph.slice(3).trim()}
-              </h2>
+        {paragraphs.map((paragraph, idx) => {
+          const isHeading = paragraph.startsWith('## ')
+          const isActivePara = activeWord?.paraIdx === idx
+          const tokens = tokenizedParagraphs[idx] || []
+          const content = tokens.map((tok, tIdx) =>
+            tok.isWord ? (
+              <span
+                key={tIdx}
+                data-tts-word={`${idx}-${tok.wordIdx}`}
+                className={clsx(
+                  'transition-colors duration-100',
+                  isActivePara && activeWord?.wordIdx === tok.wordIdx
+                    ? 'rounded bg-primary/25 px-0.5 text-fg ring-1 ring-primary/40'
+                    : undefined,
+                )}
+              >
+                {tok.raw}
+              </span>
             ) : (
-              <p key={idx}>{paragraph}</p>
-            )
+              tok.raw
+            ),
           )
-        ) : (
-          <p>{item.excerpt}</p>
-        )}
+          const onParaClick = () => {
+            if (activeWord !== null) {
+              setJumpRequest({ paraIdx: idx, nonce: Date.now() })
+            }
+          }
+          return isHeading ? (
+            <h2
+              key={idx}
+              onClick={onParaClick}
+              className={clsx(
+                'text-lg font-bold tracking-tight text-fg sm:text-xl transition-colors',
+                activeWord !== null && 'cursor-pointer hover:text-primary',
+              )}
+            >
+              {content}
+            </h2>
+          ) : (
+            <p
+              key={idx}
+              onClick={onParaClick}
+              className={clsx(
+                'transition-colors',
+                activeWord !== null && 'cursor-pointer',
+                isActivePara && 'rounded-lg bg-primary/[0.04] -mx-2 px-2 py-1',
+              )}
+            >
+              {content}
+            </p>
+          )
+        })}
       </div>
 
       {/* Etiketler (#Hashtag'ler - Tıklanınca o etiketi süzer) */}

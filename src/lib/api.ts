@@ -78,12 +78,13 @@ export function useArticle(slug: string | undefined) {
       const item = (await res.json()) as NewsItem
       return decodeItem(withImageBase(item))
     },
-    enabled: Boolean(slug && (!cached || !cached.body || cached.body.length === 0)),
+    enabled: Boolean(slug && BASE),
     staleTime: 5 * 60_000,
   })
 
   const item = single.data ?? cached
-  return { item, isLoading: (!item && isLoading) || single.isLoading }
+  const isBodyLoading = Boolean(slug && BASE && single.isLoading && (!item?.body || item.body.length === 0))
+  return { item, isLoading: !item && (isLoading || single.isLoading), isBodyLoading }
 }
 
 export type FeedFilters = {

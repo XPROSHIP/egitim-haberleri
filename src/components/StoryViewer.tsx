@@ -4,7 +4,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { Link } from 'react-router-dom'
@@ -12,6 +11,7 @@ import { ChevronUp } from 'lucide-react'
 import { getCategory } from '../data/categories'
 import { useArticle } from '../lib/api'
 import { formatDate } from '../lib/format'
+import { playWhoosh } from '../lib/sound'
 import type { NewsItem } from '../types'
 import { CategoryBadge } from './NewsCard'
 import { Cover } from './Cover'
@@ -19,13 +19,6 @@ import { Icon } from './Icon'
 
 /** Bir haberin ekranda kalma süresi */
 const SLIDE_MS = 6000
-
-/** eh-fade-up animasyonunun süre/eğri ayarları (keyframe src/index.css içinde) */
-const fadeUp: CSSProperties = {
-  animationDuration: '420ms',
-  animationTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)',
-  animationFillMode: 'both',
-}
 
 interface DragSession {
   pointerId: number
@@ -67,6 +60,7 @@ export function StoryViewer({
   onClose: () => void
 }) {
   const [index, setIndex] = useState(startIndex)
+  const [slideDir, setSlideDir] = useState<1 | -1>(1)
   const indexRef = useRef(startIndex)
   const [isHolding, setIsHolding] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
@@ -176,6 +170,11 @@ export function StoryViewer({
         return
       }
       const next = clamp(target, items.length)
+      if (next !== indexRef.current) {
+        const dir: 1 | -1 = next > indexRef.current ? 1 : -1
+        setSlideDir(dir)
+        playWhoosh(dir)
+      }
       indexRef.current = next
       setIndex(next)
     },
@@ -202,7 +201,7 @@ export function StoryViewer({
 
   const activeIndex = clamp(index, items.length)
   const item = items.length > 0 ? items[activeIndex] : undefined
-  const { item: fullItem, isLoading: bodyLoading } = useArticle(open && item ? item.slug : undefined)
+  const { item: fullItem, isBodyLoading: bodyLoading } = useArticle(open && item ? item.slug : undefined)
 
   /* Tam haber metni paragraflarını hazırla (özet + tekrar etmeyen gövde paragrafları) */
   const extraParagraphs = useMemo(() => {
@@ -249,18 +248,27 @@ export function StoryViewer({
     }
 
     measure()
+    const raf1 = window.requestAnimationFrame(measure)
+    const t1 = window.setTimeout(measure, 180)
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null
     if (ro) {
       if (viewportRef.current) ro.observe(viewportRef.current)
       if (headerRef.current) ro.observe(headerRef.current)
       if (contentRef.current) ro.observe(contentRef.current)
     }
-    return () => ro?.disconnect()
-  }, [open, item?.id, extraParagraphs.length])
+    return () => {
+      window.cancelAnimationFrame(raf1)
+      window.clearTimeout(t1)
+      ro?.disconnect()
+    }
+  }, [open, item?.id, extraParagraphs.length, fullItem?.body?.length])
 
   const collapsedH = Math.min(metrics.viewportH * 0.48, Math.max(150, metrics.headerH + 74))
-  const expandRange = Math.max(0, Math.min(metrics.contentH, metrics.viewportH) - collapsedH)
-  const maxScroll = Math.max(0, metrics.contentH - collapsedH)
+  const innerViewportH = Math.max(120, metrics.viewportH - 28)
+  const targetExpandedH = Math.min(metrics.viewportH, Math.max(collapsedH, metrics.contentH + 28))
+  const expandRange = Math.max(0, targetExpandedH - collapsedH)
+  const overflowScroll = Math.max(0, metrics.contentH - innerViewportH)
+  const maxScroll = expandRange + overflowScroll
 
   useEffect(() => {
     maxScrollRef.current = maxScroll
@@ -436,9 +444,17 @@ export function StoryViewer({
       return
     }
 
+    // Yatay swipe ile önceki / sonraki habere geçiş
+    const dxTotal = e.clientX - d.startX
+    const dyTotal = e.clientY - d.startY
+    if (Math.abs(dxTotal) > 52 && Math.abs(dxTotal) > Math.abs(dyTotal) * 1.25) {
+      step(dxTotal < 0 ? 1 : -1)
+      return
+    }
+
     // Dikey sürükleme yapılmadıysa ve kısa bir dokunuşsa: sol/sağ yarı ile haber değiştir
     const elapsed = performance.now() - d.downTime
-    const totalMove = Math.hypot(e.clientX - d.startX, e.clientY - d.startY)
+    const totalMove = Math.hypot(dxTotal, dyTotal)
     if (elapsed < 320 && totalMove < 10 && frameRef.current) {
       const rect = frameRef.current.getBoundingClientRect()
       const relX = (e.clientX - rect.left) / Math.max(1, rect.width)
@@ -498,11 +514,13 @@ export function StoryViewer({
           </div>
         )}
 
-        {/* Görsel + dinamik karartma; haber değişince yeniden mount olup animasyona girer */}
+        {/* Görsel + dinamik karartma; haber değişince yönlü kayma animasyonuyla girer */}
         <div
           key={item.id}
-          className="animate-[eh-fade-up] pointer-events-none absolute inset-0 transition-transform duration-300 ease-out"
-          style={fadeUp}
+          className="pointer-events-none absolute inset-0"
+          style={{
+            animation: `${slideDir >= 0 ? 'eh-story-next' : 'eh-story-prev'} 360ms cubic-bezier(0.22, 1, 0.36, 1) both`,
+          }}
         >
           <Cover
             id={item.id}
@@ -604,24 +622,26 @@ export function StoryViewer({
             </div>
 
             <div
+              key={`${item.id}-viewport`}
               className="relative h-[calc(100%-26px)] overflow-hidden"
-              style={
-                contentMask
+              style={{
+                ...(contentMask
                   ? {
                       maskImage: contentMask,
                       WebkitMaskImage: contentMask,
                     }
-                  : undefined
-              }
+                  : {}),
+                animation: `${slideDir >= 0 ? 'eh-story-next' : 'eh-story-prev'} 340ms cubic-bezier(0.22, 1, 0.36, 1) both`,
+              }}
             >
+              {/* ÖNEMLİ: Kaydırılan iç düğümde CSS keyframe transform animasyonu OLMAMALI,
+                  aksi halde animation-fill-mode: both satır içi translate3d'yi kilitleyip kaydırmayı bozar! */}
               <div
                 ref={contentRef}
-                key={`${item.id}-meta`}
-                className="animate-[eh-fade-up] pb-4 pr-2"
+                className="pb-12 pr-2"
                 style={{
-                  ...fadeUp,
                   transform: `translate3d(0, -${innerShift}px, 0)`,
-                  transition: isDragging ? 'none' : 'transform 120ms ease-out',
+                  transition: isDragging ? 'none' : 'transform 110ms ease-out',
                 }}
               >
                 <div ref={headerRef}>

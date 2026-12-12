@@ -294,6 +294,7 @@ async function resolveAksam(isoDate, ref) {
   return null
 }
 
+
 // ------------------------------------------------------------- 2. TEBİLİŞİM & ARŞİVGALERİ & YEREL LİSTELER
 
 async function fetchTebilisimList(site, latestDate) {
@@ -884,6 +885,7 @@ async function resolveAgos(isoDate, ref) {
   return null
 }
 
+
 /** Enews CMS siteleri (Türkgün, Kesin Karar, Damga) için sayfalı liste okuyucu. */
 async function collectPaginatedList(pageFetcher, perPageEst, offset, limit, latestDate) {
   const startPage = Math.floor(offset / perPageEst) + 1
@@ -1238,6 +1240,7 @@ async function resolveUrgupHaber(isoDate, ref) {
   }
   return null
 }
+
 
 function parseNigdeCards(html) {
   const re = /href=["']?(\/e-gazete\/2-(\d+))["']?[^>]*>[\s\S]{0,300}?<img[^>]+src=['"]([^'"]+)['"][^>]+alt=['"]([^'"]+)['"]/gi
@@ -1668,6 +1671,7 @@ async function resolveDirectDateNewspaper(key, isoDate) {
   return null
 }
 
+
 // ------------------------------------------------------------- HANDLER
 
 export async function handleGazeteArsiv(request, env) {
@@ -1730,6 +1734,12 @@ export async function handleGazeteArsiv(request, env) {
       item = await resolveKibrisStar(isoDate)
     } else if (key === 'yenisafak') {
       item = await resolveYeniSafak(isoDate, ref)
+    } else if (key === 'konyapusula') {
+      item = await resolveKonyaPusula(isoDate, ref)
+    } else if (key === 'yarimada') {
+      item = await resolveKurumsalx(KURUMSALX_SITES.yarimada, isoDate, ref)
+    } else if (key === 'cokertme') {
+      item = await resolveKurumsalx(KURUMSALX_SITES.cokertme, isoDate, ref)
     } else if (key === 'evrensel') {
       item = await resolveDirectDateNewspaper('evrensel', isoDate)
     } else if (DIRECT_DAILIES.has(key)) {
@@ -1948,6 +1958,33 @@ export async function handleGazeteArsiv(request, env) {
     }
   }
 
+  if (key === 'konyapusula') {
+    const res = await listKonyaPusulaArchive(offset, limit, latestDate)
+    return {
+      ok: true,
+      key,
+      name: 'Konya Pusula',
+      supportsDatePicker: true,
+      hasMore: res.hasMore,
+      nextOffset: res.nextOffset,
+      items: res.items,
+    }
+  }
+
+  if (key === 'yarimada' || key === 'cokertme') {
+    const cfg = KURUMSALX_SITES[key]
+    const res = await listKurumsalxArchive(cfg, offset, limit, latestDate)
+    return {
+      ok: true,
+      key,
+      name: cfg.name,
+      supportsDatePicker: true,
+      hasMore: res.hasMore,
+      nextOffset: res.nextOffset,
+      items: res.items,
+    }
+  }
+
   if (DIRECT_DAILIES.has(key)) {
     let baseIso = latestDate || getTurkeyIso(0)
     if (key === 'sozcu' && baseIso > '2026-11-17') {
@@ -2140,6 +2177,7 @@ async function resolveAkdeniz(isoDate, ref) {
   }
   return null
 }
+
 
 function isStarKibrisLmForIso(lmMs, isoDate) {
   if (!lmMs || !isoDate) return false
@@ -2388,4 +2426,284 @@ async function resolveYeniSafak(isoDate, ref) {
     }
   }
   return null
+}
+
+// ------------------------------------------------------------- KONYA PUSULA (pusulahaber.com.tr — Haftalık, ~48 sayı)
+
+async function parseKonyaPusulaList() {
+  const html = await fetchText('https://www.pusulahaber.com.tr/egazete/pusula-gazetesi-1.htm')
+  if (!html) return []
+  const re = /href=["'](\/egazete\/pusula-gazetesi\/([^"']+-(\d+))\.htm)["']/gi
+  const seen = new Set()
+  const raw = []
+  let m
+  while ((m = re.exec(html)) !== null) {
+    const href = m[1]
+    const slug = m[2].toLowerCase()
+    const issueId = m[3]
+    if (seen.has(issueId)) continue
+    seen.add(issueId)
+    raw.push({ href, slug, issueId })
+  }
+
+  let runningYear = Number(getTurkeyIso(0).slice(0, 4))
+  let prevMonth = 13
+  const items = []
+  for (const r of raw) {
+    const dm = r.slug.match(/(\d{1,2})-(ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik)(?:-(\d{4}))?/)
+    let isoDate = ''
+    if (dm && TR_MONTHS_MAP[dm[2]]) {
+      const mo = Number(TR_MONTHS_MAP[dm[2]])
+      if (dm[3]) {
+        runningYear = Number(dm[3])
+      } else if (mo > prevMonth) {
+        runningYear -= 1
+      }
+      prevMonth = mo
+      isoDate = `${runningYear}-${TR_MONTHS_MAP[dm[2]]}-${String(dm[1]).padStart(2, '0')}`
+    }
+    items.push({
+      id: `konyapusula_${r.issueId}`,
+      name: 'Konya Pusula',
+      isoDate: isoDate || getTurkeyIso(0),
+      date: isoDate ? formatTurkishDate(isoDate) : `Sayı #${r.issueId}`,
+      ref: r.href,
+      thumb: `https://d.pusulahaber.com.tr/gazette/${r.issueId}/1_s.jpg`,
+    })
+  }
+  return items
+}
+
+async function listKonyaPusulaArchive(offset, limit, latestDate) {
+  const all = (await parseKonyaPusulaList()).filter((x) => !latestDate || !x.isoDate || x.isoDate < latestDate)
+  const sliced = all.slice(offset, offset + limit)
+  return {
+    items: sliced,
+    hasMore: offset + sliced.length < all.length,
+    nextOffset: offset + sliced.length,
+  }
+}
+
+async function resolveKonyaPusula(isoDate, ref) {
+  let targetHref = ref && String(ref).startsWith('/egazete/') ? String(ref) : ''
+  let resolvedIso = isoDate
+  if (!targetHref) {
+    const all = await parseKonyaPusulaList()
+    const exact = all.find((x) => x.isoDate === isoDate)
+      || all.find((x) => x.isoDate && x.isoDate <= isoDate)
+    if (!exact) return null
+    targetHref = exact.ref
+    resolvedIso = exact.isoDate
+  }
+  const idM = targetHref.match(/-(\d+)\.htm$/i)
+  if (!idM) return null
+  const issueId = idM[1]
+  const dHtml = await fetchText(`https://www.pusulahaber.com.tr${targetHref}`, {
+    Referer: 'https://www.pusulahaber.com.tr/egazete/pusula-gazetesi-1.htm',
+  })
+  if (!dHtml) return null
+  const nums = [...new Set(
+    [...dHtml.matchAll(new RegExp(`https:\\/\\/d\\.pusulahaber\\.com\\.tr\\/gazette\\/${issueId}\\/(\\d+)\\.jpg`, 'gi'))]
+      .map((x) => Number(x[1]))
+      .filter((n) => n > 0),
+  )].sort((a, b) => a - b)
+  if (nums.length === 0) return null
+  const pages = nums.map((p) => ({
+    page: p,
+    img: `https://d.pusulahaber.com.tr/gazette/${issueId}/${p}.jpg`,
+    thumb: `https://d.pusulahaber.com.tr/gazette/${issueId}/${p}_s.jpg`,
+  }))
+  return {
+    id: `konyapusula_${issueId}`,
+    name: 'Konya Pusula',
+    title: 'Pusula Gazetesi (Konya)',
+    date: formatTurkishDate(resolvedIso),
+    thumb: `https://d.pusulahaber.com.tr/gazette/${issueId}/1.jpg`,
+    pdf: '',
+    pageCount: pages.length,
+    pages,
+  }
+}
+
+// ------------------------------------------------------------- YARIMADA & ÇÖKERTME (KurumsalX / wow_book)
+
+const KURUMSALX_SITES = {
+  yarimada: { key: 'yarimada', name: 'Yarımada', title: 'Yarımada Gazetesi (Bodrum)', base: 'https://yarimadagazetesi.com' },
+  cokertme: { key: 'cokertme', name: 'Çökertme', title: 'Çökertme Gazetesi (Bodrum)', base: 'https://cokertmegazetesi.com' },
+}
+
+function parseKurumsalxCards(html, cfg) {
+  const out = []
+  const seen = new Set()
+  const cardRe = /<a[^>]+href=["']?(\/e-gazete\/(\d+-\d+))["']?[^>]*>[\s\S]*?<img[^>]+src=['"]([^'"]+)['"][\s\S]*?<\/a>/gi
+  let m
+  while ((m = cardRe.exec(html)) !== null) {
+    const issuePath = m[1]
+    const issueId = m[2]
+    if (seen.has(issueId)) continue
+    seen.add(issueId)
+    const rawThumb = m[3]
+    const thumb = rawThumb.startsWith('http') ? rawThumb : `${cfg.base}${rawThumb}`
+    let isoDate = ''
+    const pd = rawThumb.match(/\/resimler\/(\d{4})-(\d{2})\/(\d{2})\//)
+    if (pd) {
+      isoDate = `${pd[1]}-${pd[2]}-${pd[3]}`
+    } else {
+      const hd = m[0].match(/(\d{2})\.(\d{2})\.(\d{4})/)
+      if (hd) isoDate = `${hd[3]}-${hd[2]}-${hd[1]}`
+    }
+    out.push({
+      id: `${cfg.key}_${issueId}`,
+      name: cfg.name,
+      isoDate: isoDate || getTurkeyIso(0),
+      date: isoDate ? formatTurkishDate(isoDate) : issueId,
+      ref: issuePath,
+      thumb,
+    })
+  }
+  return out
+}
+
+async function fetchKurumsalxList(cfg, startNo = 0) {
+  if (startNo <= 0) {
+    const html = await fetchText(`${cfg.base}/e-gazete/`)
+    return html ? parseKurumsalxCards(html, cfg) : []
+  }
+  try {
+    const body = new URLSearchParams({
+      no: String(startNo),
+      linktip: '0',
+      sefurl: '/e-gazete/',
+      resimtip: '0',
+      baslikks: '1',
+      spotks: '1',
+      siralama: '0',
+      v: 'Egazete_Arsiv_001_ajax',
+      a: '0',
+      kelime: '',
+      ilktarih: '',
+      sontarih: '',
+    })
+    const res = await fetch(`${cfg.base}/ajxegazeteliste`, {
+      method: 'POST',
+      headers: {
+        'User-Agent': UA,
+        'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+        'X-Requested-With': 'XMLHttpRequest',
+        Referer: `${cfg.base}/e-gazete/`,
+      },
+      body: body.toString(),
+    })
+    if (!res.ok) return []
+    const html = await res.text()
+    return parseKurumsalxCards(html, cfg)
+  } catch {
+    return []
+  }
+}
+
+async function listKurumsalxArchive(cfg, offset, limit, latestDate) {
+  const all = []
+  const seen = new Set()
+  const pageBatch = Math.floor(offset / 30) * 30
+  for (const start of [pageBatch, pageBatch + 30]) {
+    const chunk = await fetchKurumsalxList(cfg, start)
+    for (const it of chunk) {
+      if (seen.has(it.ref)) continue
+      seen.add(it.ref)
+      if (latestDate && it.isoDate && it.isoDate >= latestDate) continue
+      all.push(it)
+    }
+    if (chunk.length < 20) break
+  }
+  const localOffset = offset - pageBatch
+  const sliced = all.slice(localOffset, localOffset + limit)
+  return {
+    items: sliced,
+    hasMore: sliced.length >= limit,
+    nextOffset: offset + sliced.length,
+  }
+}
+
+async function resolveKurumsalx(cfg, isoDate, ref) {
+  let targetPath = ref && String(ref).startsWith('/e-gazete/') ? String(ref) : ''
+  let fallbackThumb = ''
+  let resolvedIso = isoDate
+  if (!targetPath) {
+    const first = await fetchKurumsalxList(cfg, 0)
+    const found = first.find((x) => x.isoDate === isoDate)
+    if (found) {
+      targetPath = found.ref
+      fallbackThumb = found.thumb
+      resolvedIso = found.isoDate
+    } else if (isoDate) {
+      // Tarih filtresiyle doğrudan AJAX araması dene
+      const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate)
+      if (dm) {
+        const dmy = `${dm[3]}.${dm[2]}.${dm[1]}`
+        try {
+          const body = new URLSearchParams({
+            no: '0', linktip: '0', sefurl: '/e-gazete/', resimtip: '0',
+            baslikks: '1', spotks: '1', siralama: '0', v: 'Egazete_Arsiv_001_ajax',
+            a: '0', kelime: '', ilktarih: dmy, sontarih: dmy,
+          })
+          const res = await fetch(`${cfg.base}/ajxegazeteliste`, {
+            method: 'POST',
+            headers: {
+              'User-Agent': UA,
+              'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+              'X-Requested-With': 'XMLHttpRequest',
+              Referer: `${cfg.base}/e-gazete/`,
+            },
+            body: body.toString(),
+          })
+          if (res.ok) {
+            const cands = parseKurumsalxCards(await res.text(), cfg)
+            const hit = cands.find((x) => x.isoDate === isoDate) || cands[0]
+            if (hit) {
+              targetPath = hit.ref
+              fallbackThumb = hit.thumb
+              resolvedIso = hit.isoDate
+            }
+          }
+        } catch {}
+      }
+    }
+  }
+  if (!targetPath) return null
+
+  const dHtml = await fetchText(`${cfg.base}${targetPath}`, { Referer: `${cfg.base}/e-gazete/` })
+  if (!dHtml) return null
+  const issueId = targetPath.replace(/^\/e-gazete\//i, '')
+
+  const pdfM = dHtml.match(/pdf\s*:\s*['"]([^'"]+\.pdf)['"]/i)
+  if (pdfM) {
+    const pdfUrl = pdfM[1].startsWith('http') ? pdfM[1] : `${cfg.base}${pdfM[1]}`
+    return {
+      id: `${cfg.key}_${issueId}`,
+      name: cfg.name,
+      title: cfg.title,
+      date: formatTurkishDate(resolvedIso),
+      thumb: fallbackThumb,
+      pdf: pdfUrl,
+    }
+  }
+
+  const bookMatch = dHtml.match(/<div[^>]+id=["']book["'][^>]*>([\s\S]*?)<\/div>\s*<\/div>/i)
+  const bookChunk = bookMatch ? bookMatch[1] : dHtml
+  const imgs = [...new Set(
+    [...bookChunk.matchAll(/<img[^>]+src=["'](\/resimler\/[^"']+\.(?:webp|jpg|jpeg|png))["']/gi)]
+      .map((x) => `${cfg.base}${x[1]}`),
+  )]
+  if (imgs.length === 0) return null
+  return {
+    id: `${cfg.key}_${issueId}`,
+    name: cfg.name,
+    title: cfg.title,
+    date: formatTurkishDate(resolvedIso),
+    thumb: imgs[0] || fallbackThumb,
+    pdf: '',
+    pageCount: imgs.length,
+    pages: imgs.map((u, idx) => ({ page: idx + 1, img: u, thumb: u })),
+  }
 }

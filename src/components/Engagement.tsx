@@ -302,7 +302,7 @@ export function EngagementBar({ item }: { item: NewsItem }) {
   }
 
   const btn =
-    'flex items-center gap-1.5 rounded-full border border-line px-3.5 py-1.5 text-[0.78125rem] font-medium text-muted transition hover:bg-surface-2 hover:text-fg'
+    'flex items-center gap-1.5 rounded-full border border-line px-3.5 py-1.5 text-[0.78125rem] font-medium text-muted transition hover:bg-surface-2 hover:text-fg dark:hover:border-[#f5c451]/45 dark:hover:text-[#fde047]'
 
   return (
     <div className="flex flex-wrap items-center gap-2">

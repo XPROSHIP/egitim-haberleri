@@ -34,11 +34,13 @@ function sanitizeParagraph(text: string): string {
 
 /** Bir haber kaydındaki tüm metin alanlarını çözümler ve haber dışı ekleri temizler. */
 export function decodeItem<T extends { title: string; excerpt: string; body: string[] }>(item: T): T {
-  const cleanBody = item.body.map(sanitizeParagraph).filter(Boolean)
+  const cleanBody = (Array.isArray(item.body) ? item.body : []).map(sanitizeParagraph).filter(Boolean)
   return {
     ...item,
     title: decodeEntities(item.title),
     excerpt: sanitizeParagraph(item.excerpt) || decodeEntities(item.excerpt),
-    body: cleanBody.length ? cleanBody : [sanitizeParagraph(item.excerpt) || decodeEntities(item.title)],
+    // Liste uç noktasından gelen boş body ([]) burada sahte 1 paragrafla doldurulmamalı;
+    // aksi halde useArticle() tekil haber tam metnini (/api/news/:slug) çekmeyi atlıyor!
+    body: cleanBody,
   }
 }
