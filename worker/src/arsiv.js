@@ -2132,13 +2132,31 @@ async function fetchAkdenizList(latestDate) {
 }
 
 async function resolveAkdeniz(isoDate, ref) {
+  const [yy, mm, dd] = String(isoDate || '').split('-')
+  const matchesTargetYear = (pdfUrl) => {
+    if (!yy) return true
+    const m1 = pdfUrl.match(/akdeniz-\d{4}(20\d{2})\.pdf/i)
+    if (m1) return m1[1] === yy
+    const m2 = pdfUrl.match(/\/uploads\/(20\d{2})\//)
+    if (m2) return m2[1] === yy
+    return true
+  }
+
   const candidates = []
   if (ref) candidates.push(ref.startsWith('http') ? ref : `https://www.akdenizgazetesi.com${ref}`)
-  const [, mm, dd] = String(isoDate || '').split('-')
+
+  // Önce /egazete/ listesinden birebir tarih eşleşmesini dene
+  if (!ref) {
+    const list = await fetchAkdenizList('')
+    const match = list.find((x) => x.isoDate === isoDate)
+    if (match?.ref) candidates.push(`https://www.akdenizgazetesi.com${match.ref}`)
+  }
+
   const loc = AKDENIZ_MONTH_LOC_MAP[mm]
   if (loc && dd) {
-    candidates.push(`https://www.akdenizgazetesi.com/egazete/akdeniz-gazetesi-${dd}-${loc}-hangi-haberlere-yer-verdi`)
-    candidates.push(`https://www.akdenizgazetesi.com/egazete/akdeniz-gazetesi-${dd}-${loc}-hangi-haberlere-yer-verdi-1`)
+    for (const suffix of ['-3', '-2', '-1', '']) {
+      candidates.push(`https://www.akdenizgazetesi.com/egazete/akdeniz-gazetesi-${dd}-${loc}-hangi-haberlere-yer-verdi${suffix}`)
+    }
   }
   const seenUrls = new Set()
   for (const url of candidates) {
@@ -2148,6 +2166,7 @@ async function resolveAkdeniz(isoDate, ref) {
     if (!dHtml) continue
     const pdfM = dHtml.match(/https?:\/\/[^"'\s<>]+\.pdf/i)
     if (!pdfM) continue
+    if (!matchesTargetYear(pdfM[0])) continue
     const resizeM = dHtml.match(/https?:\/\/akdenizgazetesicom\.teimg\.com\/resize\/\d+x\d+\/[^"'\s<>]+\.(?:jpe?g|png|webp)/i)
     const rawThumb = (resizeM?.[0] || '').replace(/\/resize\/\d+x\d+\//i, '/')
     return {
@@ -2157,22 +2176,6 @@ async function resolveAkdeniz(isoDate, ref) {
       date: formatTurkishDate(isoDate),
       thumb: rawThumb ? `/api/proxy-image?url=${encodeURIComponent(rawThumb)}` : '',
       pdf: pdfM[0],
-    }
-  }
-  const list = await fetchAkdenizList('')
-  const match = list.find((x) => x.isoDate === isoDate)
-  if (match?.ref && !seenUrls.has(`https://www.akdenizgazetesi.com${match.ref}`)) {
-    const dHtml = await fetchText(`https://www.akdenizgazetesi.com${match.ref}`, { Referer: 'https://www.akdenizgazetesi.com/egazete/' })
-    const pdfM = dHtml?.match(/https?:\/\/[^"'\s<>]+\.pdf/i)
-    if (pdfM) {
-      return {
-        id: `akdenizgazetesi_${isoDate.replace(/-/g, '')}`,
-        name: 'Akdeniz Gazetesi',
-        title: 'Akdeniz Gazetesi',
-        date: formatTurkishDate(isoDate),
-        thumb: match.thumb || '',
-        pdf: pdfM[0],
-      }
     }
   }
   return null

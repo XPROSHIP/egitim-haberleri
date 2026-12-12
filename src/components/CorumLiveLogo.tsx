@@ -282,13 +282,14 @@ export function CorumLiveLogo({ compact = false, className = '' }: { compact?: b
             }
           }}
           title="Hava Durumu / Namaz Vakitleri arasında geçmek için tıklayın"
-          className={`absolute top-1/2 left-0 z-50 flex h-[42px] -translate-y-1/2 cursor-pointer items-center overflow-hidden rounded-xl border border-white/15 bg-[#1b222c]/95 px-2.5 text-white shadow-[0_10px_28px_rgba(0,0,0,0.48)] backdrop-blur-xl transition-all duration-300 ease-out ${
+          className={`font-sans absolute top-1/2 left-0 z-50 flex h-[42px] -translate-y-1/2 cursor-pointer items-center overflow-hidden rounded-xl border border-white/15 bg-[#1b222c]/95 px-3 text-white shadow-[0_10px_28px_rgba(0,0,0,0.48)] backdrop-blur-xl transition-all duration-300 ease-out ${
             showBanner
               ? 'pointer-events-auto scale-100 opacity-100'
               : 'pointer-events-none scale-[0.97] opacity-0'
           }`}
           style={{
-            minWidth: isPrayer ? 'min(92vw, 560px)' : '232px',
+            fontFamily: "var(--font-sans)",
+            width: isPrayer ? 'min(calc(100vw - 60px), 565px)' : 'min(calc(100vw - 60px), 296px)',
           }}
         >
           {/* Üst ve alt altın parıltı çizgisi (tasarım detayları) */}
@@ -313,13 +314,13 @@ export function CorumLiveLogo({ compact = false, className = '' }: { compact?: b
           <div className="relative h-full w-full overflow-hidden">
             {/* SLIDE 1: ÇORUM HAVA DURUMU */}
             <div
-              className="absolute inset-0 flex items-center gap-2.5 whitespace-nowrap transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              className="absolute inset-0 flex items-center justify-between gap-2 whitespace-nowrap transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
               style={{
                 transform: isPrayer ? 'translateY(-100%)' : 'translateY(0%)',
                 opacity: isPrayer ? 0 : 1,
               }}
             >
-              <div className="flex items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1.5">
                 <ClockTowerIcon className="h-7 w-3.5 shrink-0" />
                 <div className="leading-none">
                   <div className="text-[12px] font-extrabold tracking-tight text-white">ÇORUM</div>
@@ -333,16 +334,16 @@ export function CorumLiveLogo({ compact = false, className = '' }: { compact?: b
 
               {data?.weather && (
                 <>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-1.5">
                     <WeatherGlyph code={data.weather.code} isDay={data.weather.isDay} />
                     <span className="tnum text-[19px] leading-none font-bold tracking-tight text-white drop-shadow-[0_0_10px_rgba(255,255,255,0.22)]">
                       {data.weather.temp}°C
                     </span>
                   </div>
 
-                  <div className="tnum ml-auto flex items-center gap-2 pl-1 text-[11px] font-semibold">
-                    <span className="text-white/80">↓{data.weather.min}°</span>
-                    <span className="text-[#ecc472]">↑{data.weather.max}°</span>
+                  <div className="tnum flex shrink-0 items-center gap-2 text-[11.5px] font-semibold">
+                    <span className="text-white/85">↓ {data.weather.min}°C</span>
+                    <span className="text-[#ecc472]">↑ {data.weather.max}°C</span>
                   </div>
                 </>
               )}
@@ -351,17 +352,17 @@ export function CorumLiveLogo({ compact = false, className = '' }: { compact?: b
             {/* SLIDE 2: ÇORUM NAMAZ VAKİTLERİ */}
             {prayerInfo && (
               <div
-                className="absolute inset-0 flex items-center gap-2.5 whitespace-nowrap transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                className="absolute inset-0 flex items-center justify-between gap-2 whitespace-nowrap transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
                 style={{
                   transform: isPrayer ? 'translateY(0%)' : 'translateY(100%)',
                   opacity: isPrayer ? 1 : 0,
                 }}
               >
-                <div className="flex items-center gap-1.5">
+                <div className="flex shrink-0 items-center gap-1.5">
                   <ClockTowerIcon className="h-7 w-3.5 shrink-0" />
                   <div className="leading-none">
-                    <div className="text-[12px] font-extrabold tracking-tight text-white">ÇORUM</div>
-                    <div className="mt-0.5 text-[7px] font-semibold tracking-[0.04em] text-[#e5be6d]">
+                    <div className="text-[11.5px] font-extrabold tracking-tight text-white sm:text-[12px]">ÇORUM</div>
+                    <div className="mt-0.5 text-[6.5px] font-semibold tracking-[0.03em] text-[#e5be6d] sm:text-[7px]">
                       NAMAZ VAKİTLERİ
                     </div>
                   </div>
@@ -369,7 +370,7 @@ export function CorumLiveLogo({ compact = false, className = '' }: { compact?: b
 
                 <span className="h-6 w-px shrink-0 bg-white/15" />
 
-                <div className="flex items-center gap-1.5">
+                <div className="hidden shrink-0 items-center gap-1.5 sm:flex">
                   <CrescentIcon />
                   <div className="leading-none">
                     <div className="text-[7px] font-semibold tracking-[0.08em] text-white/60">
@@ -383,12 +384,12 @@ export function CorumLiveLogo({ compact = false, className = '' }: { compact?: b
 
                 <span className="hidden h-6 w-px shrink-0 bg-white/15 sm:block" />
 
-                <div className="tnum hidden items-center gap-1.5 sm:flex">
+                <div className="tnum flex flex-1 items-center justify-between gap-1 sm:flex-none sm:gap-1.5">
                   {prayerInfo.list.map((p, idx) => {
                     const isNext = p.key === prayerInfo.next.key
                     return (
-                      <div key={p.key} className="flex items-center gap-1.5">
-                        {idx > 0 && <span className="size-1 rounded-full bg-[#e5be6d]/75" />}
+                      <div key={p.key} className="flex items-center gap-1 sm:gap-1.5">
+                        {idx > 0 && <span className="hidden size-1 rounded-full bg-[#e5be6d]/75 sm:inline-block" />}
                         <div className="text-center leading-none">
                           <div
                             className={`text-[6.5px] font-semibold tracking-wider ${
@@ -398,7 +399,7 @@ export function CorumLiveLogo({ compact = false, className = '' }: { compact?: b
                             {p.short}
                           </div>
                           <div
-                            className={`mt-0.5 text-[10.5px] font-bold ${
+                            className={`mt-0.5 text-[10px] font-bold sm:text-[10.5px] ${
                               isNext ? 'text-[#fde047]' : 'text-white/95'
                             }`}
                           >

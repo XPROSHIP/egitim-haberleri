@@ -5602,58 +5602,69 @@ function parseAkdenizHtmlIssue(dHtml, fallbackIso, listHtml = '', href = '') {
   }
 }
 
-/** 68. Akdeniz Gazetesi en güncel sayısını (Tam PDF) çeker. */
+/** 68. Akdeniz Gazetesi en güncel sayısını (Tam PDF) çeker — her zaman gerçek PDF yılını doğrular. */
 export async function fetchAkdenizGazetesi() {
   try {
     const trToday = getTurkeyDate(0).iso
     const [ty, tm, td] = trToday.split('-')
+
+    // 1. Öncelik: /egazete/ listesindeki en yeni gerçek 2026+ sayıyı doğrudan çek (aynı günün 2025 slug'ına düşmez!)
+    const res = await fetch('https://www.akdenizgazetesi.com/egazete/', {
+      headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://www.akdenizgazetesi.com/' },
+    }).catch(() => null)
+    if (res?.ok) {
+      const html = await res.text()
+      const linkRe = /href=["'](?:https?:\/\/www\.akdenizgazetesi\.com)?(\/egazete\/akdeniz-gazetesi-(\d{1,2})-([a-zçğıöşü]+?)(?:ta|te|da|de)-[^"'?#]+)["']/gi
+      const candidates = []
+      const seenHref = new Set()
+      let m
+      while ((m = linkRe.exec(html)) !== null) {
+        const href = m[1]
+        if (seenHref.has(href)) continue
+        seenHref.add(href)
+        const dd = Number(m[2])
+        const rawMon = m[3].toLowerCase().replace(/ı/g, 'i').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ö/g, 'o').replace(/ç/g, 'c')
+        const normMap = { ocak: '01', subat: '02', mart: '03', nisan: '04', mayis: '05', haziran: '06', temmuz: '07', agustos: '08', eylul: '09', ekim: '10', kasim: '11', aralik: '12' }
+        const mo = normMap[rawMon] || TR_MONTHS_MAP[m[3].toLowerCase()]
+        if (!mo) continue
+        const chunk = html.slice(m.index, m.index + 450)
+        const yrM = chunk.match(/uploads\/(20\d{2})\//)
+        let yy = yrM ? Number(yrM[1]) : Number(ty)
+        if (!yrM && Number(mo) > Number(tm) + 1) yy -= 1
+        const isoDate = `${yy}-${mo}-${String(dd).padStart(2, '0')}`
+        candidates.push({ href, isoDate })
+      }
+      candidates.sort((a, b) => b.isoDate.localeCompare(a.isoDate))
+      for (const cand of candidates.slice(0, 3)) {
+        const dRes = await fetch(`https://www.akdenizgazetesi.com${cand.href}`, {
+          headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://www.akdenizgazetesi.com/egazete/' },
+        }).catch(() => null)
+        if (!dRes?.ok) continue
+        const dHtml = await dRes.text()
+        const parsed = parseAkdenizHtmlIssue(dHtml, cand.isoDate, html, cand.href)
+        if (parsed) return parsed
+      }
+    }
+
+    // 2. Yedek: Bugünün slug'larını (-3, -2, -1, '') dene ve PDF içindeki yılın bugünün yılıyla eşleştiğini doğrula
     const loc = AKDENIZ_MONTH_LOC[tm]
     if (loc) {
       const slugBase = `/egazete/akdeniz-gazetesi-${td}-${loc}-hangi-haberlere-yer-verdi`
-      for (const path of [slugBase, `${slugBase}-1`]) {
+      for (const suffix of ['-3', '-2', '-1', '']) {
+        const path = `${slugBase}${suffix}`
         const dRes = await fetch(`https://www.akdenizgazetesi.com${path}`, {
           headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://www.akdenizgazetesi.com/egazete/' },
         }).catch(() => null)
         if (dRes?.ok) {
           const dHtml = await dRes.text()
           const parsed = parseAkdenizHtmlIssue(dHtml, trToday, '', path)
-          if (parsed) return parsed
+          if (parsed && parsed.pdf && (parsed.pdf.includes(`/${ty}/`) || parsed.pdf.includes(`${td}${tm}${ty}`))) {
+            return parsed
+          }
         }
       }
     }
-
-    const res = await fetch('https://www.akdenizgazetesi.com/egazete/', {
-      headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://www.akdenizgazetesi.com/' },
-    })
-    if (!res.ok) return null
-    const html = await res.text()
-
-    const linkRe = /href=["'](?:https?:\/\/www\.akdenizgazetesi\.com)?(\/egazete\/akdeniz-gazetesi-(\d{1,2})-([a-zçğıöşü]+?)(?:ta|te|da|de)-[^"'?#]+)["']/gi
-    let best = null
-    let m
-    while ((m = linkRe.exec(html)) !== null) {
-      const dd = Number(m[2])
-      const rawMon = m[3].toLowerCase().replace(/ı/g, 'i').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ş/g, 's').replace(/ö/g, 'o').replace(/ç/g, 'c')
-      const normMap = { ocak: '01', subat: '02', mart: '03', nisan: '04', mayis: '05', haziran: '06', temmuz: '07', agustos: '08', eylul: '09', ekim: '10', kasim: '11', aralik: '12' }
-      const mo = normMap[rawMon] || TR_MONTHS_MAP[m[3].toLowerCase()]
-      if (!mo) continue
-      const chunk = html.slice(m.index, m.index + 450)
-      const yrM = chunk.match(/uploads\/(20\d{2})\//)
-      let yy = yrM ? Number(yrM[1]) : Number(ty)
-      if (!yrM && Number(mo) > Number(tm) + 1) yy -= 1
-      const isoDate = `${yy}-${mo}-${String(dd).padStart(2, '0')}`
-      if (!best || isoDate > best.isoDate) {
-        best = { href: m[1], isoDate }
-      }
-    }
-    if (!best) return null
-
-    const dRes = await fetch(`https://www.akdenizgazetesi.com${best.href}`, {
-      headers: { 'User-Agent': UA, Accept: 'text/html', Referer: 'https://www.akdenizgazetesi.com/egazete/' },
-    })
-    if (!dRes.ok) return null
-    const dHtml = await dRes.text()
-    return parseAkdenizHtmlIssue(dHtml, best.isoDate, html, best.href)
+    return null
   } catch (err) {
     console.warn('[gazeteler] fetchAkdenizGazetesi hatasi:', String(err?.message ?? err).slice(0, 100))
     return null
