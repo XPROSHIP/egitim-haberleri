@@ -5648,6 +5648,8 @@ async function fetchSingleTevhidDergi({ key, name, pageUrl, pdfDir, pdfSuffix, c
       let m
       while ((m = pdfRe.exec(html)) !== null) {
         const no = Number(m[1])
+        // 9000+ kodları özel dosya sayılarıdır (ör. 9902 Hakimiyet Dosyası); düzenli aylık/2 aylık sayıları seç
+        if (no <= 0 || no >= 9000) continue
         if (no > bestNo) {
           bestNo = no
           bestPdf = m[0]
