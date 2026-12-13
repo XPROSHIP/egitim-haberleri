@@ -5602,6 +5602,131 @@ function parseAkdenizHtmlIssue(dHtml, fallbackIso, listHtml = '', href = '') {
   }
 }
 
+/**
+ * Tevhid Dergisi (aylık) & Tevhid Çocuk Dergisi (2 aylık) en güncel tam sayılarını (PDF) çeker.
+ * 1) Resmi dergi sayfalarından en yüksek sayı numaralı PDF + kapak + tarih/tema bilgisini ayıklar.
+ * 2) Yeni sayı PDF sunucusuna önce yüklendiyse (issueNo + 1) HEAD kontrolüyle otomatik öne alır.
+ */
+async function fetchSingleTevhidDergi({ key, name, pageUrl, pdfDir, pdfSuffix, coverPrefix, baseIssue }) {
+  const MONTH_TITLE = {
+    OCAK: 'Ocak', SUBAT: 'Şubat', 'ŞUBAT': 'Şubat', MART: 'Mart', NISAN: 'Nisan', 'NİSAN': 'Nisan',
+    MAYIS: 'Mayıs', HAZIRAN: 'Haziran', 'HAZİRAN': 'Haziran', TEMMUZ: 'Temmuz',
+    AGUSTOS: 'Ağustos', 'AĞUSTOS': 'Ağustos', EYLUL: 'Eylül', 'EYLÜL': 'Eylül',
+    EKIM: 'Ekim', 'EKİM': 'Ekim', KASIM: 'Kasım', ARALIK: 'Aralık',
+  }
+  const formatH5Date = (rawH5, issueNo) => {
+    const clean = decodeEntities(String(rawH5 || '')).replace(/\s+/g, ' ').trim()
+    const m = clean.match(/(20\d{2})\s+([A-ZÇĞİÖŞÜa-zçğıöşü-]+)\s+(\d+)\.?\s*Say[ıi]/i)
+    if (m) {
+      const year = m[1]
+      const months = m[2]
+        .split('-')
+        .map((part) => {
+          const up = part.toLocaleUpperCase('tr-TR')
+          return MONTH_TITLE[up] || (part.charAt(0).toLocaleUpperCase('tr-TR') + part.slice(1).toLocaleLowerCase('tr-TR'))
+        })
+        .join('-')
+      return `${months} ${year} · Sayı ${m[3]}`
+    }
+    return `Sayı ${issueNo}`
+  }
+
+  let bestNo = 0
+  let bestPdf = ''
+  let bestThumb = ''
+  let bestDate = ''
+  let bestSubtitle = ''
+
+  try {
+    const res = await fetch(pageUrl, {
+      headers: { 'User-Agent': UA, Accept: 'text/html' },
+      signal: AbortSignal.timeout(12000),
+    })
+    if (res.ok) {
+      const html = await res.text()
+      const pdfRe = new RegExp(`https:\\/\\/dergiler\\.tevhiddergisi\\.org\\.tr\\/${pdfDir}\\/(\\d+)_${pdfSuffix}\\.pdf`, 'gi')
+      let m
+      while ((m = pdfRe.exec(html)) !== null) {
+        const no = Number(m[1])
+        if (no > bestNo) {
+          bestNo = no
+          bestPdf = m[0]
+          const ctxStart = Math.max(0, m.index - 700)
+          const ctxEnd = Math.min(html.length, m.index + 900)
+          const ctx = html.slice(ctxStart, ctxEnd)
+          const h5M = ctx.match(/<h5[^>]*>([^<]+)<\/h5>/i)
+          const spanM = ctx.match(/<div class=["']mag-info-wrapper["'][^>]*>[\s\S]*?<h5[^>]*>[^<]+<\/h5>\s*<span[^>]*>([^<]+)<\/span>/i)
+          bestDate = formatH5Date(h5M?.[1] || '', no)
+          bestSubtitle = spanM?.[1] ? decodeEntities(spanM[1]).replace(/\s+/g, ' ').trim() : ''
+          const covM = ctx.match(new RegExp(`https:\\/\\/tevhiddergisi\\.org\\.tr\\/wp-content\\/uploads\\/magazines\\/${coverPrefix}_${no}\\.(?:webp|jpe?g|png)`, 'i'))
+          bestThumb = covM ? covM[0] : `https://tevhiddergisi.org.tr/wp-content/uploads/magazines/${coverPrefix}_${no}.webp`
+        }
+      }
+    }
+  } catch (err) {
+    console.warn(`[gazeteler] ${name} sayfa hatasi:`, String(err?.message ?? err).slice(0, 90))
+  }
+
+  // Sayfa erişilemezse taban sayıdan başla; erişildiyse bir sonraki sayıyı (bestNo + 1) önceden kontrol et
+  let probeNo = bestNo > 0 ? bestNo + 1 : baseIssue
+  const maxProbe = probeNo + (bestNo > 0 ? 1 : 3)
+  while (probeNo <= maxProbe) {
+    const candPdf = `https://dergiler.tevhiddergisi.org.tr/${pdfDir}/${probeNo}_${pdfSuffix}.pdf`
+    try {
+      const hRes = await fetch(candPdf, {
+        method: 'HEAD',
+        headers: { 'User-Agent': UA },
+        signal: AbortSignal.timeout(5000),
+      })
+      const ct = (hRes.headers.get('content-type') || '').toLowerCase()
+      if (hRes.ok && (ct.includes('pdf') || ct.includes('octet-stream'))) {
+        bestNo = probeNo
+        bestPdf = candPdf
+        bestThumb = `https://tevhiddergisi.org.tr/wp-content/uploads/magazines/${coverPrefix}_${probeNo}.webp`
+        bestDate = `Sayı ${probeNo}`
+        bestSubtitle = ''
+        probeNo += 1
+        continue
+      }
+    } catch {}
+    break
+  }
+
+  if (!bestPdf || bestNo <= 0) return null
+  return {
+    id: `${key}_${bestNo}`,
+    name,
+    title: bestSubtitle ? `${name} — ${bestSubtitle}` : name,
+    date: bestDate || `Sayı ${bestNo}`,
+    thumb: bestThumb || `https://tevhiddergisi.org.tr/wp-content/uploads/magazines/${coverPrefix}_${bestNo}.webp`,
+    pdf: bestPdf,
+  }
+}
+
+export async function fetchTevhidDergiler() {
+  const [td, tcd] = await Promise.all([
+    fetchSingleTevhidDergi({
+      key: 'tevhid_dergisi',
+      name: 'Tevhid Dergisi',
+      pageUrl: 'https://tevhiddergisi.org.tr/tevhid-dergisi/',
+      pdfDir: 'td',
+      pdfSuffix: 'Tevhid',
+      coverPrefix: 'issue_td',
+      baseIssue: 163,
+    }).catch(() => null),
+    fetchSingleTevhidDergi({
+      key: 'tevhid_cocuk',
+      name: 'Tevhid Çocuk Dergisi',
+      pageUrl: 'https://tevhiddergisi.org.tr/tevhid-cocuk-dergisi/',
+      pdfDir: 'tcd',
+      pdfSuffix: 'Tevhid_Cocuk',
+      coverPrefix: 'issue_tcd',
+      baseIssue: 37,
+    }).catch(() => null),
+  ])
+  return [td, tcd].filter(Boolean)
+}
+
 /** 68. Akdeniz Gazetesi en güncel sayısını (Tam PDF) çeker — her zaman gerçek PDF yılını doğrular. */
 export async function fetchAkdenizGazetesi() {
   try {
@@ -5707,7 +5832,8 @@ export async function getGazeteler(env, forceFresh = false, requestedWave = 0) {
       const cachedNames = new Set((cachedData.data?.tam_sayi || []).map((g) => g.name))
       const cachedDergiNames = new Set((cachedData.data?.dergiler || []).map((d) => d.name))
       const anyNewWaveMissing =
-        ['Büyükliman Postası', 'Kıbrıs Star', 'Akdeniz Gazetesi', 'Konya Pusula', 'Yarımada', 'Çökertme'].some((n) => !cachedNames.has(n))
+        ['Büyükliman Postası', 'Kıbrıs Star', 'Akdeniz Gazetesi', 'Konya Pusula', 'Yarımada', 'Çökertme'].some((n) => !cachedNames.has(n)) ||
+        ['Tevhid Dergisi', 'Tevhid Çocuk Dergisi'].some((n) => !cachedDergiNames.has(n))
 
       if (
         !forceFresh &&
@@ -5732,7 +5858,7 @@ export async function getGazeteler(env, forceFresh = false, requestedWave = 0) {
   const wave4Missing = ['5 Ocak', 'Antalya Ekspres', 'Körfez Star', 'Telgraf', 'Kesin Karar', 'Günaydın', 'Alanya Postası', 'Alanya Türk', 'Toros'].some((n) => !existingNames.has(n)) || !existingDergiNames.has('Teori Dergisi')
   const wave5Missing =
     ['Afyon Şehir', 'Aksaray Egemen', 'Körfez Gazetesi', 'Lider Gazetesi', 'Batman Gazetesi', 'Pusula Gazetesi', 'Denizli Güneş', 'Merhaba Gazetesi', 'Kastamonu İstiklal'].some((n) => !existingNames.has(n)) ||
-    ['Aynen Dergi', 'Şehir Kültür Sanat', 'Yeşilay Dergisi', 'Mavi Kırlangıç', 'Karanfil Dergisi'].some((n) => !existingDergiNames.has(n))
+    ['Aynen Dergi', 'Şehir Kültür Sanat', 'Yeşilay Dergisi', 'Mavi Kırlangıç', 'Karanfil Dergisi', 'Tevhid Dergisi', 'Tevhid Çocuk Dergisi'].some((n) => !existingDergiNames.has(n))
   const wave6Missing = ['Gazete Kayseri', 'Muşkara Haber', 'Ürgüp Haber', 'Niğde Günaydın', 'Büyükliman Postası', 'Kıbrıs Star', 'Akdeniz Gazetesi', 'Çağdaş Burdur', "Burdur'un Gücü", 'Yeni Şafak', 'Konya Pusula', 'Yarımada', 'Çökertme'].some((n) => !existingNames.has(n))
   const waveTimestamps = { ...(cachedData?.waveTimestamps || {}) }
   const oldestWave = [1, 2, 3, 4, 5, 6].reduce((best, w) =>
@@ -5780,7 +5906,7 @@ export async function getGazeteler(env, forceFresh = false, requestedWave = 0) {
   let giresunOncu = null, yesilGiresun = null, giresunIleri = null
   let hakimiyet = null, corumhaber = null
   let somuncuDergiler = [], diyanetDergiler = [], tubitakDergiler = [], bilimkurguDergi = [], egitimStoreDergiler = [], teoriDergi = []
-  let aynenDergi = null, sehirKulturDergi = null, pttDergisi = null, yesilayDergiler = [], karanfilDergi = null
+  let aynenDergi = null, sehirKulturDergi = null, pttDergisi = null, yesilayDergiler = [], karanfilDergi = null, tevhidDergiler = []
 
   if (activeWave === 1) {
     [
@@ -5926,6 +6052,7 @@ export async function getGazeteler(env, forceFresh = false, requestedWave = 0) {
       pttDergisi,
       yesilayDergiler,
       karanfilDergi,
+      tevhidDergiler,
     ] = await batchAll([
       () => fetchAfyonSehir().catch(() => null),
       () => fetchAksarayEgemen().catch(() => null),
@@ -5941,6 +6068,7 @@ export async function getGazeteler(env, forceFresh = false, requestedWave = 0) {
       () => fetchPttDergisi().catch(() => null),
       () => fetchYesilayDergiler().catch(() => []),
       () => fetchKaranfilDergi().catch(() => null),
+      () => fetchTevhidDergiler().catch(() => []),
     ], 4)
   } else {
     [
@@ -6062,7 +6190,7 @@ export async function getGazeteler(env, forceFresh = false, requestedWave = 0) {
         ...(teoriDergi.length ? teoriDergi : prevDergiler.filter((d) => /Teori/i.test(d.name))),
         ...(egitimStoreDergiler.length ? egitimStoreDergiler : prevDergiler.filter((d) => /egitim\.store/i.test(d.pdf || ''))),
       ]
-    : prevDergiler.filter((d) => !['Aynen Dergi', 'Şehir Kültür Sanat', 'PTT Dergisi', 'Yeşilay Dergisi', 'Mavi Kırlangıç', 'Karanfil Dergisi'].includes(d.name))
+    : prevDergiler.filter((d) => !['Aynen Dergi', 'Şehir Kültür Sanat', 'PTT Dergisi', 'Yeşilay Dergisi', 'Mavi Kırlangıç', 'Karanfil Dergisi', 'Tevhid Dergisi', 'Tevhid Çocuk Dergisi'].includes(d.name))
 
   const wave5Dergiler = activeWave === 5
     ? [
@@ -6073,8 +6201,11 @@ export async function getGazeteler(env, forceFresh = false, requestedWave = 0) {
           ? yesilayDergiler
           : prevDergiler.filter((d) => d.name === 'Yeşilay Dergisi' || d.name === 'Mavi Kırlangıç')),
         karanfilDergi || prevDergiler.find((d) => d.name === 'Karanfil Dergisi'),
+        ...(tevhidDergiler.length
+          ? tevhidDergiler
+          : prevDergiler.filter((d) => d.name === 'Tevhid Dergisi' || d.name === 'Tevhid Çocuk Dergisi')),
       ]
-    : prevDergiler.filter((d) => ['Aynen Dergi', 'Şehir Kültür Sanat', 'PTT Dergisi', 'Yeşilay Dergisi', 'Mavi Kırlangıç', 'Karanfil Dergisi'].includes(d.name))
+    : prevDergiler.filter((d) => ['Aynen Dergi', 'Şehir Kültür Sanat', 'PTT Dergisi', 'Yeşilay Dergisi', 'Mavi Kırlangıç', 'Karanfil Dergisi', 'Tevhid Dergisi', 'Tevhid Çocuk Dergisi'].includes(d.name))
 
   const dergilerList = [...wave4Dergiler, ...wave5Dergiler].filter(Boolean)
 
