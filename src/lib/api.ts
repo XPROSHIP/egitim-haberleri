@@ -60,8 +60,8 @@ export function useAllNews() {
   return useQuery({
     queryKey: ['news', 'all'],
     queryFn: fetchAll,
-    staleTime: 60_000,
-    refetchOnWindowFocus: true,
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
   })
 }
 
@@ -79,7 +79,8 @@ export function useArticle(slug: string | undefined) {
       return decodeItem(withImageBase(item))
     },
     enabled: Boolean(slug && BASE),
-    staleTime: 5 * 60_000,
+    staleTime: 10 * 60_000,
+    refetchOnWindowFocus: false,
   })
 
   const item = single.data ?? cached
@@ -439,7 +440,8 @@ export function useGazeteler() {
       }
       throw new Error('Gazeteler yüklenemedi')
     },
-    staleTime: 60 * 1000,
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
   })
 }
 
@@ -586,7 +588,8 @@ export function useColumns(options: { author?: string; q?: string; limit?: numbe
   return useQuery({
     queryKey: ['columns', options.author ?? '', options.q ?? '', options.limit ?? 30, options.offset ?? 0],
     queryFn: () => fetchColumns(options),
-    staleTime: 60_000,
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
   })
 }
 
@@ -606,7 +609,8 @@ export function useColumnArticle(slug: string | undefined) {
     queryKey: ['column', slug],
     queryFn: () => (slug ? fetchColumnArticle(slug) : null),
     enabled: Boolean(slug),
-    staleTime: 120_000,
+    staleTime: 10 * 60_000,
+    refetchOnWindowFocus: false,
   })
 }
 
@@ -626,7 +630,8 @@ export function useColumnAuthors() {
   return useQuery({
     queryKey: ['columns', 'authors'],
     queryFn: fetchColumnAuthors,
-    staleTime: 300_000,
+    staleTime: 10 * 60_000,
+    refetchOnWindowFocus: false,
   })
 }
 

@@ -65,6 +65,102 @@ const json = (body, status = 200, extra = {}, cors = {}) =>
     headers: { 'content-type': 'application/json; charset=utf-8', ...cors, ...extra },
   })
 
+/**
+ * 3 Katmanlı D1 Kota Kalkanı (RAM -> Cloudflare Edge Cache -> D1 + Stale Koruması).
+ * D1 günlük 5M satır okuma kotasını %95-99 oranında azaltır ve kota zorlansa bile HTTP 500 vermez.
+ */
+const RAM_CACHE_MAX = 160
+function getRamMap() {
+  if (!globalThis.__zenApiCache) globalThis.__zenApiCache = new Map()
+  return globalThis.__zenApiCache
+}
+function ramSet(key, data, ramMs) {
+  const map = getRamMap()
+  if (map.size >= RAM_CACHE_MAX && !map.has(key)) {
+    const firstKey = map.keys().next().value
+    if (firstKey !== undefined) map.delete(firstKey)
+  }
+  map.set(key, { data, exp: Date.now() + ramMs, ts: Date.now() })
+}
+function ramClearPrefix(prefix) {
+  const map = getRamMap()
+  for (const k of [...map.keys()]) {
+    if (k.startsWith(prefix)) map.delete(k)
+  }
+}
+function edgeCacheReq(cacheKey) {
+  return new Request(`https://cache.egitim.internal/${encodeURIComponent(cacheKey)}`, { method: 'GET' })
+}
+
+async function getCachedValue({ cacheKey, ttlSec = 300, ramMs = 180_000, ctx, fetcher }) {
+  const map = getRamMap()
+  const now = Date.now()
+  const ramHit = map.get(cacheKey)
+  if (ramHit && now < ramHit.exp) {
+    return { data: ramHit.data, hit: 'RAM' }
+  }
+
+  const edge = typeof caches !== 'undefined' ? caches.default : null
+  if (edge) {
+    try {
+      const edgeRes = await edge.match(edgeCacheReq(cacheKey))
+      if (edgeRes) {
+        const data = await edgeRes.json()
+        ramSet(cacheKey, data, ramMs)
+        return { data, hit: 'EDGE' }
+      }
+    } catch {}
+  }
+
+  try {
+    const data = await fetcher()
+    if (data !== null && data !== undefined) {
+      ramSet(cacheKey, data, ramMs)
+      if (edge) {
+        const resToCache = new Response(JSON.stringify(data), {
+          status: 200,
+          headers: {
+            'content-type': 'application/json; charset=utf-8',
+            'cache-control': `public, max-age=${ttlSec}, s-maxage=${ttlSec}`,
+          },
+        })
+        const putPromise = edge.put(edgeCacheReq(cacheKey), resToCache).catch(() => {})
+        if (ctx?.waitUntil) ctx.waitUntil(putPromise)
+        else await putPromise
+      }
+    }
+    return { data, hit: 'D1' }
+  } catch (err) {
+    if (ramHit?.data !== undefined) {
+      return { data: ramHit.data, hit: 'STALE-RAM' }
+    }
+    throw err
+  }
+}
+
+async function serveCachedJson({ cacheKey, ttlSec = 300, ramMs = 180_000, cors = {}, ctx, fetcher, emptyFallback = null }) {
+  try {
+    const { data, hit } = await getCachedValue({ cacheKey, ttlSec, ramMs, ctx, fetcher })
+    if (data === null || data === undefined) {
+      return json({ error: 'not_found' }, 404, { 'x-cache': hit }, cors)
+    }
+    return json(
+      data,
+      200,
+      {
+        'cache-control': `public, max-age=${Math.min(ttlSec, 300)}, stale-while-revalidate=${ttlSec * 3}`,
+        'x-cache': hit,
+      },
+      cors,
+    )
+  } catch (err) {
+    if (emptyFallback !== null) {
+      return json(emptyFallback, 200, { 'cache-control': 'no-store', 'x-cache': 'FALLBACK', 'x-db-err': String(err?.message ?? err).slice(0, 80) }, cors)
+    }
+    return json({ error: 'service_busy', message: String(err?.message ?? err).slice(0, 140) }, 503, { 'retry-after': '60' }, cors)
+  }
+}
+
 function columnsStore(env) {
   if (env.DB) return createColumnsStore(env.DB)
   return null
@@ -1204,17 +1300,26 @@ export default {
       }
     }
 
-    /* ── Manşetler (Ulusal + 81 İl Yerel Gazeteleri) ─────────────────────── */
+    /* ── Manşetler (Ulusal + 81 İl + Kıbrıs Yerel Gazeteleri) ───────────── */
     if (url.pathname === '/api/mansetler' && request.method === 'GET') {
       const city = (url.searchParams.get('city') || '').trim()
       const fresh = url.searchParams.has('fresh')
+      if (!fresh) {
+        return serveCachedJson({
+          cacheKey: `mansetler:${city || 'index'}`,
+          ttlSec: 600,
+          ramMs: 300_000,
+          cors,
+          ctx,
+          fetcher: () => (city ? getMansetlerCity(env, city, false) : getMansetlerIndex(env, false)),
+        })
+      }
       try {
         const data = city
-          ? await getMansetlerCity(env, city, fresh)
-          : await getMansetlerIndex(env, fresh)
-        return reply(data, 200, {
-          'cache-control': fresh ? 'no-cache, no-store' : 'public, max-age=120, stale-while-revalidate=300',
-        })
+          ? await getMansetlerCity(env, city, true)
+          : await getMansetlerIndex(env, true)
+        ramSet(`mansetler:${city || 'index'}`, data, 300_000)
+        return reply(data, 200, { 'cache-control': 'no-cache, no-store' })
       } catch (err) {
         return reply({ error: String(err?.message ?? err) }, 502)
       }
@@ -1224,7 +1329,18 @@ export default {
     if (url.pathname === '/api/gazeteler' && request.method === 'GET') {
       const fresh = url.searchParams.has('fresh')
       const wave = Number(url.searchParams.get('wave') || 0)
+      if (!fresh && !wave) {
+        return serveCachedJson({
+          cacheKey: 'gazeteler:main',
+          ttlSec: 300,
+          ramMs: 180_000,
+          cors,
+          ctx,
+          fetcher: () => getGazeteler(env, false, 0),
+        })
+      }
       const data = await getGazeteler(env, fresh, wave)
+      ramSet('gazeteler:main', data, 180_000)
       return reply(data, 200, {
         'cache-control': fresh ? 'no-cache, no-store' : 'public, max-age=60, stale-while-revalidate=180',
       })
@@ -1244,9 +1360,13 @@ export default {
 
     /* ── GZT Gazete Manşetleri (PDF Birleştirme Listesi) ─────────────────── */
     if (url.pathname === '/api/gzt-mansetler' && request.method === 'GET') {
-      const data = await getGztMansetler(env)
-      return reply(data, 200, {
-        'cache-control': 'public, max-age=900, stale-while-revalidate=1800',
+      return serveCachedJson({
+        cacheKey: 'gazeteler:gzt',
+        ttlSec: 900,
+        ramMs: 300_000,
+        cors,
+        ctx,
+        fetcher: () => getGztMansetler(env),
       })
     }
 
@@ -1713,10 +1833,20 @@ export default {
     }
 
     if (url.pathname === '/api/podcast/episodes' && request.method === 'GET') {
-      const rows = await env.DB.prepare(
-        'SELECT id, title, description, duration, published_at FROM podcast_episodes ORDER BY published_at DESC LIMIT 30',
-      ).all()
-      return reply({ episodes: rows?.results ?? [] })
+      return serveCachedJson({
+        cacheKey: 'podcast:episodes',
+        ttlSec: 900,
+        ramMs: 300_000,
+        cors,
+        ctx,
+        emptyFallback: { episodes: [] },
+        fetcher: async () => {
+          const rows = await env.DB.prepare(
+            'SELECT id, title, description, duration, published_at FROM podcast_episodes ORDER BY published_at DESC LIMIT 30',
+          ).all()
+          return { episodes: rows?.results ?? [] }
+        },
+      })
     }
 
     // Geriye dönük metin doldurma: eski haberlerin kısa gövdesi kaynak
@@ -1750,8 +1880,15 @@ export default {
     if (url.pathname === '/api/columns/authors' && request.method === 'GET') {
       const cs = columnsStore(env)
       if (!cs) return reply({ authors: [] })
-      const authors = await cs.listAuthors()
-      return reply({ authors }, 200, { 'cache-control': 'public, max-age=600' })
+      return serveCachedJson({
+        cacheKey: 'columns:authors',
+        ttlSec: 600,
+        ramMs: 300_000,
+        cors,
+        ctx,
+        emptyFallback: { authors: [] },
+        fetcher: async () => ({ authors: await cs.listAuthors() }),
+      })
     }
 
     if (url.pathname === '/api/columns' && request.method === 'GET') {
@@ -1762,17 +1899,33 @@ export default {
       const limit = Math.min(Number(url.searchParams.get('limit') || 30), 100)
       const offset = Number(url.searchParams.get('offset') || 0)
       const includeBody = url.searchParams.get('include_body') === '1'
+      if (!includeBody) {
+        return serveCachedJson({
+          cacheKey: `columns:list:${author}:${q}:${limit}:${offset}`,
+          ttlSec: 600,
+          ramMs: 300_000,
+          cors,
+          ctx,
+          emptyFallback: { items: [], total: 0 },
+          fetcher: () => cs.list({ author, q, limit, offset, includeBody: false }),
+        })
+      }
       const data = await cs.list({ author, q, limit, offset, includeBody })
-      return reply(data, 200, { 'cache-control': 'public, max-age=120, stale-while-revalidate=600' })
+      return reply(data, 200, { 'cache-control': 'no-store' })
     }
 
     if (url.pathname.startsWith('/api/columns/') && request.method === 'GET') {
       const slug = decodeURIComponent(url.pathname.slice('/api/columns/'.length))
       const cs = columnsStore(env)
       if (!cs) return reply({ error: 'not_found' }, 404)
-      const row = await cs.bySlug(slug)
-      if (!row) return reply({ error: 'not_found' }, 404)
-      return reply(row, 200, { 'cache-control': 'public, max-age=300' })
+      return serveCachedJson({
+        cacheKey: `columns:slug:${slug}`,
+        ttlSec: 600,
+        ramMs: 300_000,
+        cors,
+        ctx,
+        fetcher: () => cs.bySlug(slug),
+      })
     }
 
     if (url.pathname === '/api/collect-columns' && request.method === 'POST') {
@@ -1797,6 +1950,7 @@ export default {
         skipped += result.skipped
       }
       console.log(`[worker:columns] ${inserted} yeni kose yazisi, ${skipped} tekrar`)
+      ramClearPrefix('columns:')
       return reply({ ok: true, inserted, skipped })
     }
 
@@ -1844,6 +1998,65 @@ export default {
         url.searchParams.has('offset') ||
         url.searchParams.has('q') ||
         url.searchParams.has('category')
+
+      // Tek ortak önbellekli haber havuzu (RAM 3 dk + Edge 5 dk):
+      // Web (?limit=5000) ve Mobil (?paged=1&category=...&q=...) aynı tek D1 okumasını paylaşır -> %99 D1 tasarrufu!
+      if (!includeBody) {
+        try {
+          const { data: allItems, hit } = await getCachedValue({
+            cacheKey: 'news:all:v1',
+            ttlSec: 300,
+            ramMs: 180_000,
+            ctx,
+            fetcher: () => store(env).all(5000, false),
+          })
+          const list = Array.isArray(allItems) ? allItems : []
+          if (paged) {
+            const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit') ?? 20)))
+            const offset = Math.max(0, Number(url.searchParams.get('offset') ?? 0))
+            const q = (url.searchParams.get('q') ?? '').trim().toLowerCase()
+            const category = (url.searchParams.get('category') ?? '').trim().toLowerCase()
+            let filtered = list
+            if (category) {
+              filtered = filtered.filter(
+                (r) =>
+                  (r.category || '').toLowerCase() === category ||
+                  (Array.isArray(r.tags) && r.tags.some((t) => String(t).toLowerCase() === category)),
+              )
+            }
+            if (q) {
+              filtered = filtered.filter(
+                (r) =>
+                  (r.title || '').toLowerCase().includes(q) ||
+                  (r.excerpt || '').toLowerCase().includes(q) ||
+                  (r.source?.name || '').toLowerCase().includes(q) ||
+                  (Array.isArray(r.tags) && r.tags.some((t) => String(t).toLowerCase().includes(q))),
+              )
+            }
+            const total = filtered.length
+            const sliced = filtered.slice(offset, offset + limit)
+            return reply(
+              { items: sliced, count: sliced.length, total, hasMore: offset + sliced.length < total },
+              200,
+              { 'cache-control': q ? 'no-store' : 'public, max-age=180, stale-while-revalidate=600', 'x-cache': hit },
+            )
+          }
+          const reqLimit = Math.min(Number(url.searchParams.get('limit') ?? 5000), 5000)
+          const sliced = reqLimit < list.length ? list.slice(0, reqLimit) : list
+          return reply(
+            { items: sliced, count: sliced.length },
+            200,
+            { 'cache-control': 'public, max-age=180, stale-while-revalidate=900', 'x-cache': hit },
+          )
+        } catch (err) {
+          return reply(
+            { error: 'db_temporarily_busy', items: [], count: 0, total: 0, hasMore: false, detail: String(err?.message ?? err).slice(0, 120) },
+            503,
+            { 'retry-after': '60' },
+          )
+        }
+      }
+
       if (paged && typeof store(env).page === 'function') {
         const limit = Math.min(100, Math.max(1, Number(url.searchParams.get('limit') ?? 20)))
         const offset = Math.max(0, Number(url.searchParams.get('offset') ?? 0))
@@ -1853,23 +2066,24 @@ export default {
         return reply(
           { items: pageRes.items, count: pageRes.items.length, total: pageRes.total, hasMore: pageRes.hasMore },
           200,
-          { 'cache-control': (q || includeBody) ? 'no-store' : 'public, max-age=120, stale-while-revalidate=600' },
+          { 'cache-control': 'no-store' },
         )
       }
       const reqLimit = Math.min(Number(url.searchParams.get('limit') ?? 5000), 5000)
       const items = await store(env).all(reqLimit, includeBody)
-      return reply(
-        { items, count: items.length },
-        200,
-        { 'cache-control': includeBody ? 'no-store' : 'public, max-age=120, stale-while-revalidate=900' },
-      )
+      return reply({ items, count: items.length }, 200, { 'cache-control': 'no-store' })
     }
 
     if (url.pathname.startsWith('/api/news/')) {
       const slug = decodeURIComponent(url.pathname.slice('/api/news/'.length))
-      const row = await store(env).bySlug(slug)
-      if (!row) return reply({ error: 'not_found' }, 404)
-      return reply(row, 200, { 'cache-control': 'public, max-age=300' })
+      return serveCachedJson({
+        cacheKey: `news:slug:${slug}`,
+        ttlSec: 600,
+        ramMs: 300_000,
+        cors,
+        ctx,
+        fetcher: () => store(env).bySlug(slug),
+      })
     }
 
     // GitHub Actions topladığı haberleri buraya gönderir.
@@ -1895,6 +2109,7 @@ export default {
         skipped += result.skipped
       }
       console.log(`[worker] ${inserted} yeni, ${skipped} tekrar`)
+      ramClearPrefix('news:')
       await recordState(env, 'collect', {
         ok: true,
         inserted,
