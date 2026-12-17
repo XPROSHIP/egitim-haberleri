@@ -47,6 +47,56 @@
     "lang": "en"
   },
   {
+    "id": "f_k8eo0y_mxqz33wj",
+    "slug": "yabanci-google-ve-ftc-arasindaki-anlasmayla-okullar-arama-motorundak-k8eo0y",
+    "title": "Google ve FTC Arasındaki Anlaşmayla Okullar Arama Motorundaki Yapa Zeka Özelliklerini Kapatabilecek",
+    "excerpt": "Federal Ticaret Komisyonu, Google'ın ebeveyn izni almadan Gemini'yi Google Arama'ya entegre ederek çocukların gizlilik yasasını ihlal ettiğini açıkladı.",
+    "body": [
+      "Çarşamba günü Google ile Federal Ticaret Komisyonu arasında varılan tarihi 1 milyar dolarlık anlaşma kapsamında, okulların ve ebeveynlerin çocuk hesapları için Google'ın arama motorundaki yapay zeka özelliklerini kapatmasına izin verilecek.",
+      "FTC, Google'ın ebeveynlere bu özelliği kapatma seçeneği sunmadan yapay zeka sohbet botu özelliklerini Google Arama'ya \"yanıltıcı ve adil olmayan bir şekilde entegre ettiğini\" öne sürdü; bu durum federal Çocukların Çevrimiçi Gizliliğini Koruma Kuralı'nın bir ihlali niteliğinde.",
+      "Söz konusu anlaşma, okulların Gemini yapay zeka özellikleriyle birlikte gelen Google Arama'yı kullanmak zorunda kalacağına veya hiç kullanamayacağına ilişkin kasım ayı başındaki duyuruya karşı okul bölgeleri, ebeveynler ve milletvekillerinden gelen muazzam ve artan tepkilerin ardından geldi. Şirket çarşamba günü yayımladığı bir blog yazısında, anaokulundan lise son sınıfa kadar olan eğitim kademelerinin yöneticilerinin ve ebeveynlerin \"önümüzdeki aylarda\" yapay zeka genel bakışlarını, yapay zeka modunu veya Lens'i dışarıda bırakan bir Google Arama sürümünü seçebileceklerini belirtti.",
+      "FTC'nin şikayet dilekçesinde, Google'ın kendi kurum içi testlerinin, 13 yaş altındaki çocuklara sunulan Gemini sürümünün bu kullanıcıların elektronik sigara ve cinsel ilişkiler gibi belirli konular hakkındaki bilgilere erişmesini mümkün kılacağını ortaya koyduğu ifade edildi.",
+      "Çocukların Çevrimiçi Gizliliğini Koruma Kuralı, web sitelerinin ve çevrimiçi hizmetlerin işleticilerinin, çocukların kişisel bilgilerinin nasıl toplanıp kullanıldığı konusunda, özellikle ürün çocuklara yönelikse veya şirket 13 yaşın altındaki çocukların verilerini topladığını biliyorsa, ebeveynleri bilgilendirmesini zorunlu kılıyor. Bu tür çevrimiçi hizmetlerin ayrıca çocukların verilerini toplamadan ve kullanmadan önce doğrulanabilir ebeveyn izni alması gerekiyor.",
+      "FTC Tüketici Koruma Bürosu Direktörü Christopher Mufarrige bir açıklamada, Google'ın önceden ebeveyn izni almadan \"yeni ve oldukça hassas\" yapay zeka sohbet botunu çocuklara dayattığını ve ayrıca ebeveynlere yapay zeka modunu kapatma seçeneği sunmadan aynı özelliği arama motoruna gömdüğünü belirtti.",
+      "Mufarrige, \"Çocuklarının güçlü yeni teknolojilerle ne zaman ve nasıl etkileşim kuracağına teknoloji şirketleri değil, ebeveynler karar verir\" dedi ve ekledi: \"Bugünkü tarihi anlaşma, şirketlerin çocuklarının çevrimiçi etkileşimleri üzerindeki kontrolü ebeveynlerin elinden almaya çalışırken ödeyeceği ağır bedeli gözler önüne seriyor.\"",
+      "FTC anlaşmasının ve kamuoyundan gelen geri bildirimlerin ardından Google, öğrenci odaklı yapay zeka ürünleri üzerinde \"okullara ve ailelere daha fazla kontrol vereceğini\" açıkladı.",
+      "Şirket, Google Arama'daki yapay zekanın sorumlu ve yaşa uygun tasarımlarla birlikte hâlâ öğrencilerin öğrenimi üzerinde olumlu bir etkiye sahip olabileceğine inandığını belirtse de, bu özellikleri etkinleştirme tercihi artık okullara kalacak. Bu durum, örneğin öğrenci grupları için sınıf seviyesine göre bu tür kararlar alabilme yetkisini de içerecek.",
+      "Ebeveyn ve eğitimci savunuculuğu grupları Google anlaşmasını, özellikle ülke genelindeki sınıf ortamlarında yapay zeka araçlarını yasaklama veya askıya alma yönündeki artan baskı ortasında, kamu eğitimi adına bir zafer olarak kutluyor.",
+      "Schools Beyond Screens kurucu ortaklarından Lila Byock yaptığı açıklamada, \"Bugünkü duyuru, kolektif eylemin gücünün bir kanıtıdır ve Büyük Teknoloji'ye net bir mesaj göndermektedir: Devlet okullarımız kurumsal ürünler için bir test alanı, çocuklarımız da kapalı bir pazar değildir\" dedi.",
+      "Schools Beyond Screens, çalışmalarına Los Angeles Birleşik Okul Bölgesi genelinde eğitim teknolojilerini sınırlama ve yapay zeka araçlarını sınıflarda yasaklama çabalarına öncülük ederek başlayan ulusal, ebeveyn liderliğindeki taban örgütüdür.",
+      "Common Sense Media Kurucusu ve CEO'su James Steyer yaptığı açıklamada, Google'ın \"ebeveynlerden, eğitimcilerden ve okul bölgelerinden gelen artan baskıya\" rağmen bu değişikliği kendi isteğiyle yapmadığına dikkat çekti.",
+      "Steyer sözlerini şöyle sürdürdü: \"Google, test edilmemiş yapay zeka ürünlerini çocuklara zorla kabul ettirdi ve bu kabul edilebilir bir durum değil. Temmuz ayında Google'ın Yapay Zeka Arama ürünlerine ilişkin risk değerlendirmemizde de belirttiğimiz gibi, yapay zekası çocuklar için henüz yeterince güvenli değil ve 40.000'den fazla ebeveyn, eğitimci ve savunucu da bu görüşü paylaşan bir dilekçeyi imzaladı.\"",
+      "Son haftalarda milletvekilleri ve eğitim gruplarından gelen çağrılar artarak Google'ın yapay zeka arama motoru duyurusunu geri alması yönünde baskı oluşturdu.",
+      "Örneğin, eğitimcileri, ebeveynleri ve K-12 eğitim teknolojisi liderlerini temsil eden sekiz eğitim grubu, 11 Aralık'ta Google'a bir mektup göndererek şirketten okullara Arama'daki yapay zeka için ayrı bir kontrol mekanizması sağlamasını istedi.",
+      "Bu kontrollerin organizasyon birimleri tarafından belirlenmesi gerektiğini yazan gruplar, bunun okulların sınıf veya okul düzeyinde değişiklik yapmasına olanak tanıyacağını ifade etti. Mektubu imzalayanlar arasında Amerikan Öğretmenler Federasyonu, Okul Ağları Konsorsiyumu, Ulusal Eğitim Derneği ve Ulusal İlköğretim Okulu Müdürleri Derneği yer alıyor.",
+      "Connecticut Demokrat Senatörü Richard Blumenthal da 11 Aralık'ta FTC, ABD Eğitim Bakanlığı ve ABD Adalet Bakanlığı liderlerine bir mektup göndererek Google'ın, \"öğrencilerin eğitiminin ve ruh sağlığının zararına olacak şekilde yapay zeka ürünlerini Amerika genelindeki sınıflara zorla sokmak amacıyla eğitim teknolojisindeki tekelini hukuka aykırı olarak kötüye kullanıp kullanmadığının\" soruşturulmasını talep etti.",
+      "Blumenthal, Google'ın okulları arama motorunda yapay zeka kullanmaya zorlama girişimindeki son eylemlerinin \"ciddi rekabet hukuku endişelerini haklı çıkardığını\" ve \"tüketici ve öğrenci gizliliği düzenlemeleri ile tüketici koruma yasalarını potansiyel olarak ihlal ettiğini\" söyledi."
+    ],
+    "category": "yabanci",
+    "tags": [
+      "yabancı eğitim",
+      "YAPAY ZEKA",
+      "GOOGLE",
+      "EĞİTİM TEKNOLOJİLERİ"
+    ],
+    "source": {
+      "name": "K-12 Dive",
+      "url": "https://www.k12dive.com/news/schools-and-parents-can-turn-off-ai-in-google-search-under-1b-settlement/886084/",
+      "image": "https://imgproxy.divecdn.com/qDkoHZ44zdoqEr8pDZ-iI-ykjEzb6pRHHL9ZltX7oGs/g:ce/rs:fit:770:435/Z3M6Ly9kaXZlc2l0ZS1zdG9yYWdlL2RpdmVpbWFnZS9HZXR0eUltYWdlcy0xOTE5OTA1MzQ4LmpwZw==.webp"
+    },
+    "publishedAt": "2026-12-16T22:00:00.000Z",
+    "views": 0,
+    "likes": 0,
+    "commentsCount": 0,
+    "featured": false,
+    "fullText": true,
+    "score": 4,
+    "dedupeKey": "foreign:k8eo0y",
+    "rawTitle": "Schools, and parents, can turn off AI in Google Search under $1B settlement with FTC",
+    "status": "published",
+    "lang": "en"
+  },
+  {
     "id": "f_r1cj7d_mxqsnfk0",
     "slug": "yabanci-yeni-kredi-sinirlari-nedeniyle-federal-ogrenci-borclanmasi-y-r1cj7d",
     "title": "Yeni Kredi Sınırları Nedeniyle Federal Öğrenci Borçlanması Yüzde 13 Düştü",
