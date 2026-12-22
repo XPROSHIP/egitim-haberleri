@@ -17,7 +17,7 @@ import {
 } from './config.js'
 import { fetchFeed, googleNewsRssUrl } from './rss.js'
 import { fetchSectionLinks } from './section.js'
-import { dedupeKey, similarity, slugify, hash, normalizeTitleCase, foldWord } from './text.js'
+import { dedupeKey, isSameStory, slugify, hash, normalizeTitleCase } from './text.js'
 import { scoreItem, detectCategory, detectProvince, detectExtraTags } from './classify.js'
 import { collectForeign } from './foreign.js'
 import { createGemini, enrichWithGemini, cleanBodies } from './gemini.js'
@@ -27,12 +27,12 @@ const MAX_SECTION_FETCH = 75 // tur başına açılacak en fazla bölüm bağlan
 const MAX_PER_SECTION = 8 // her bölüm kaynağından tur başına alınacak en fazla yeni bağlantı
 
 /** Aynı konudaki farklı kaynak kopyalarını tek kayda indirger. */
-function clusterItems(items, threshold = 0.42) {
+function clusterItems(items) {
   const clusters = []
   for (const item of items) {
     let target = null
     for (const c of clusters) {
-      if (similarity(c.title, item.title) >= threshold) {
+      if (isSameStory(c, item)) {
         target = c
         break
       }
@@ -114,6 +114,7 @@ export async function collect({
   enrich = true,
   saveImage = null,
   knownTitles: knownTitlesArg = null,
+  knownItems: knownItemsArg = null,
 } = {}) {
   const startedAt = new Date().toISOString()
   const run = {
@@ -257,17 +258,16 @@ export async function collect({
 
   // 5b) Aynı haberin benzer varyasyonlarını ele.
   // Anahtar (hash) birebir başlık eşleşmesini yakalar; ama aynı olay farklı
-  // yayıncılarda farklı başlıklarla anlatılabiliyor. Son 3 haftanın
-  // başlıklarıyla karşılaştırıp benzer olanı eliyoruz.
-  const knownTitles = knownTitlesArg ?? (await store.listTitles?.()) ?? []
-  if (knownTitles.length) {
+  // yayıncılarda farklı başlıklarla anlatılabiliyor. Son yayınlanan haberlerle
+  // içerik kökü + trigram benzerliği ile karşılaştırıp tekrarları eliyoruz.
+  const knownPool = Array.isArray(knownItemsArg) && knownItemsArg.length
+    ? knownItemsArg
+    : (knownTitlesArg ?? (await store.listTitles?.()) ?? []).map((t) =>
+        typeof t === 'string' ? { title: t } : t,
+      )
+  if (knownPool.length) {
     const before = fresh.length
-    fresh = fresh.filter(
-      (i) =>
-        !knownTitles.some(
-          (t) => similarity(t, i.title) >= 0.6 || similarity(t, i.description ?? '') >= 0.72,
-        ),
-    )
+    fresh = fresh.filter((i) => !knownPool.some((k) => isSameStory(k, i)))
     const dropped = before - fresh.length
     if (dropped > 0) {
       logger.log(`[collect] ${dropped} benzer varyasyon elendi (tekrar koruması)`)
@@ -408,7 +408,24 @@ export async function collect({
     }
   })
 
-  // 10) Yabancı dilde eğitim haberleri (İngilizce kaynaklar, Türkçeye çevrilir)
+  // 10b) Gemini başlık/özetleri sadeleştirdikten sonra son tekrar kontrolü:
+  // Aynı turdaki yeni haberler arasında ve bilinen havuzla çift olayları ele.
+  const dedupedItems = []
+  let postDropped = 0
+  for (const item of items) {
+    const dupKnown = knownPool.length > 0 && knownPool.some((k) => isSameStory(k, item))
+    const dupBatch = dedupedItems.some((k) => isSameStory(k, item))
+    if (dupKnown || dupBatch) {
+      postDropped++
+      continue
+    }
+    dedupedItems.push(item)
+  }
+  if (postDropped > 0) {
+    logger.log(`[collect] Gemini sonrası ${postDropped} tekrar haber elendi`)
+  }
+
+  // 11) Yabancı dilde eğitim haberleri (İngilizce kaynaklar, Türkçeye çevrilir)
   let foreignItems = []
   if (enrich) {
     try {
@@ -418,15 +435,15 @@ export async function collect({
     }
   }
   if (foreignItems.length) {
-    items.push(...foreignItems)
+    dedupedItems.push(...foreignItems)
     run.foreign = foreignItems.length
   }
 
-  const result = await store.upsert(items)
+  const result = await store.upsert(dedupedItems)
   run.inserted = result.inserted
   run.skipped = result.skipped
-  run.published = items.filter((i) => i.status === 'published').length
+  run.published = dedupedItems.filter((i) => i.status === 'published').length
   run.finishedAt = new Date().toISOString()
 
-  return { run, items: result.items ?? items }
+  return { run, items: result.items ?? dedupedItems }
 }

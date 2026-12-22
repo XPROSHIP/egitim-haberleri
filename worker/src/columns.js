@@ -1,6 +1,7 @@
 /**
  * Köşe Yazıları Servisi & D1 Deposu
  */
+import { sanitizeBodyParagraphs } from './article.js'
 
 export function createColumnsStore(db) {
   return {
@@ -38,29 +39,34 @@ export function createColumnsStore(db) {
       const items = (rows.results || []).map((r) => ({
         ...r,
         tags: typeof r.tags === 'string' ? JSON.parse(r.tags || '[]') : r.tags || [],
-        body: includeBody && typeof r.body === 'string' ? JSON.parse(r.body || '[]') : undefined,
+        body: includeBody && typeof r.body === 'string'
+          ? sanitizeBodyParagraphs(JSON.parse(r.body || '[]'))
+          : undefined,
       }))
 
       return { items, total }
     },
 
-    async bySlug(slug) {
+    async bySlug(slug, { skipView = false } = {}) {
       const row = await db
         .prepare('SELECT * FROM column_articles WHERE slug = ? OR id = ?')
         .bind(slug, slug)
         .first()
       if (!row) return null
 
-      // Görüntülenme artır
-      try {
-        await db.prepare('UPDATE column_articles SET views = views + 1 WHERE id = ?').bind(row.id).run()
-      } catch {}
+      if (!skipView) {
+        try {
+          await db.prepare('UPDATE column_articles SET views = views + 1 WHERE id = ?').bind(row.id).run()
+        } catch {}
+      }
 
       return {
         ...row,
-        views: (row.views || 0) + 1,
+        views: (row.views || 0) + (skipView ? 0 : 1),
         tags: typeof row.tags === 'string' ? JSON.parse(row.tags || '[]') : row.tags || [],
-        body: typeof row.body === 'string' ? JSON.parse(row.body || '[]') : row.body || [],
+        body: sanitizeBodyParagraphs(
+          typeof row.body === 'string' ? JSON.parse(row.body || '[]') : row.body || [],
+        ),
       }
     },
 
@@ -84,6 +90,44 @@ export function createColumnsStore(db) {
 
     async upsert(items) {
       if (!items || items.length === 0) return { inserted: 0, skipped: 0 }
+
+      const normalized = items.map((i) => {
+        const bodyJson = JSON.stringify(i.body || [])
+        const excerpt = String(i.excerpt || '')
+        const dedupeKey = i.dedupe_key || i.dedupeKey || null
+        return { raw: i, bodyJson, excerpt, dedupeKey }
+      })
+
+      const existingMap = new Map()
+      const keys = [...new Set(normalized.map((x) => x.dedupeKey).filter(Boolean))]
+      for (let i = 0; i < keys.length; i += 50) {
+        const slice = keys.slice(i, i + 50)
+        const marks = slice.map(() => '?').join(',')
+        const { results } = await db
+          .prepare(
+            `SELECT dedupe_key, LENGTH(body) AS body_len, LENGTH(excerpt) AS excerpt_len
+             FROM column_articles WHERE dedupe_key IN (${marks})`,
+          )
+          .bind(...slice)
+          .all()
+        for (const r of results || []) {
+          existingMap.set(r.dedupe_key, {
+            bodyLen: Number(r.body_len ?? 0),
+            excerptLen: Number(r.excerpt_len ?? 0),
+          })
+        }
+      }
+
+      const toWrite = normalized.filter((x) => {
+        if (!x.dedupeKey || !existingMap.has(x.dedupeKey)) return true
+        const prev = existingMap.get(x.dedupeKey)
+        return x.bodyJson.length > prev.bodyLen || x.excerpt.length > prev.excerptLen
+      })
+
+      if (toWrite.length === 0) {
+        return { inserted: 0, skipped: items.length }
+      }
+
       const stmt = db.prepare(`
         INSERT INTO column_articles (
           id, slug, title, author_name, author_image, author_title, source_name, source_url,
@@ -91,18 +135,14 @@ export function createColumnsStore(db) {
         )
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(dedupe_key) DO UPDATE SET
-          title = excluded.title,
-          author_name = excluded.author_name,
-          author_image = COALESCE(excluded.author_image, column_articles.author_image),
-          author_title = COALESCE(excluded.author_title, column_articles.author_title),
-          source_name = excluded.source_name,
-          source_url = excluded.source_url,
+          author_image = COALESCE(column_articles.author_image, excluded.author_image),
+          author_title = COALESCE(column_articles.author_title, excluded.author_title),
           excerpt = CASE WHEN LENGTH(excluded.excerpt) > LENGTH(column_articles.excerpt) THEN excluded.excerpt ELSE column_articles.excerpt END,
-          body = CASE WHEN LENGTH(excluded.body) > LENGTH(column_articles.body) THEN excluded.body ELSE column_articles.body END,
-          tags = excluded.tags
+          body = CASE WHEN LENGTH(excluded.body) > LENGTH(column_articles.body) THEN excluded.body ELSE column_articles.body END
+        WHERE LENGTH(excluded.body) > LENGTH(column_articles.body) OR LENGTH(excluded.excerpt) > LENGTH(column_articles.excerpt)
       `)
 
-      const bound = items.map((i) =>
+      const bound = toWrite.map(({ raw: i, bodyJson, excerpt, dedupeKey }) =>
         stmt.bind(
           i.id,
           i.slug,
@@ -112,8 +152,8 @@ export function createColumnsStore(db) {
           i.author_title || i.authorTitle || null,
           i.source_name || i.sourceName || '',
           i.source_url || i.sourceUrl || '',
-          i.excerpt || '',
-          JSON.stringify(i.body || []),
+          excerpt,
+          bodyJson,
           i.published_at || i.publishedAt || new Date().toISOString(),
           i.views ?? 0,
           i.likes ?? 0,
@@ -121,7 +161,7 @@ export function createColumnsStore(db) {
           i.original_lang || i.originalLang || null,
           i.translated ? 1 : 0,
           JSON.stringify(i.tags || []),
-          i.dedupe_key || i.dedupeKey || null,
+          dedupeKey,
         )
       )
 

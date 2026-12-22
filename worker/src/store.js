@@ -115,32 +115,67 @@ export function createD1Store(db) {
     },
     async upsert(items) {
       if (items.length === 0) return { inserted: 0, skipped: 0, items: [] }
-      // Gövde ve özet kısalırsa üzerine yazılmaz: toplayıcının yerel
-      // kopyası (collected.json) D1'deki tam metni geri kısaltıyordu.
+
+      // Ön-kontrol: zaten D1'de olan ve gövde/özeti uzamamış kayıtları
+      // hiç yazmadan atla (D1 satır yazma kotasını %90+ korur).
+      const normalized = items.map((i) => {
+        const cleanBody = sanitizeBodyParagraphs(i.body ?? [])
+        const bodyJson = JSON.stringify(cleanBody)
+        return { raw: i, cleanBody, bodyJson, excerpt: String(i.excerpt ?? '') }
+      })
+
+      const existingMap = new Map()
+      const keys = [...new Set(normalized.map((x) => x.raw.dedupeKey).filter(Boolean))]
+      for (let i = 0; i < keys.length; i += 50) {
+        const slice = keys.slice(i, i + 50)
+        const marks = slice.map(() => '?').join(',')
+        const { results } = await db
+          .prepare(
+            `SELECT dedupe_key, LENGTH(body) AS body_len, LENGTH(excerpt) AS excerpt_len
+             FROM news WHERE dedupe_key IN (${marks})`,
+          )
+          .bind(...slice)
+          .all()
+        for (const r of results || []) {
+          existingMap.set(r.dedupe_key, {
+            bodyLen: Number(r.body_len ?? 0),
+            excerptLen: Number(r.excerpt_len ?? 0),
+          })
+        }
+      }
+
+      const toWrite = normalized.filter((x) => {
+        const k = x.raw.dedupeKey
+        if (!k || !existingMap.has(k)) return true
+        const prev = existingMap.get(k)
+        return x.bodyJson.length > prev.bodyLen || x.excerpt.length > prev.excerptLen
+      })
+
+      if (toWrite.length === 0) {
+        return { inserted: 0, skipped: items.length, items }
+      }
+
+      // Gövde ve özet kısalırsa üzerine yazılmaz; ayrıca indeksli sütunlar
+      // (category, status, province, published_at) çakışmada güncellenmez.
       const stmt = db.prepare(`
         INSERT INTO news (id, slug, title, excerpt, body, category, tags, source_name, source_url,
                           source_image, published_at, views, likes, featured, province, score,
                           dedupe_key, status, raw_title, full_text, lang)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(dedupe_key) DO UPDATE SET
-          title=excluded.title,
-          source_url=excluded.source_url,
-          excerpt=CASE WHEN LENGTH(excluded.excerpt) > LENGTH(excerpt) THEN excluded.excerpt ELSE excerpt END,
-          body=CASE WHEN LENGTH(excluded.body) > LENGTH(body) THEN excluded.body ELSE body END,
-          category=excluded.category, tags=excluded.tags, source_image=excluded.source_image,
-          featured=excluded.featured, province=excluded.province, score=excluded.score,
-          status=excluded.status, raw_title=excluded.raw_title,
-          full_text=CASE WHEN LENGTH(excluded.body) > LENGTH(body) THEN excluded.full_text ELSE full_text END,
-          lang=excluded.lang
+          excerpt=CASE WHEN LENGTH(excluded.excerpt) > LENGTH(news.excerpt) THEN excluded.excerpt ELSE news.excerpt END,
+          body=CASE WHEN LENGTH(excluded.body) > LENGTH(news.body) THEN excluded.body ELSE news.body END,
+          source_image=COALESCE(news.source_image, excluded.source_image),
+          full_text=CASE WHEN LENGTH(excluded.body) > LENGTH(news.body) THEN excluded.full_text ELSE news.full_text END
+        WHERE LENGTH(excluded.body) > LENGTH(news.body) OR LENGTH(excluded.excerpt) > LENGTH(news.excerpt)
       `)
-      const bound = items.map((i) => {
-        const cleanBody = sanitizeBodyParagraphs(i.body ?? [])
-        return stmt.bind(
+      const bound = toWrite.map(({ raw: i, cleanBody, bodyJson, excerpt }) =>
+        stmt.bind(
           i.id,
           i.slug,
           i.title,
-          i.excerpt,
-          JSON.stringify(cleanBody),
+          excerpt,
+          bodyJson,
           i.category,
           JSON.stringify(i.tags ?? []),
           i.source.name,
@@ -157,8 +192,8 @@ export function createD1Store(db) {
           i.rawTitle ?? null,
           cleanBody.length >= 2 || i.fullText ? 1 : 0,
           i.lang ?? 'tr',
-        )
-      })
+        ),
+      )
       const result = await db.batch(bound)
       const inserted = result.reduce((sum, r) => sum + (r?.meta?.changes ?? 0), 0)
       return { inserted, skipped: items.length - inserted, items }

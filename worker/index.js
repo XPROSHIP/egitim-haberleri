@@ -161,6 +161,15 @@ async function serveCachedJson({ cacheKey, ttlSec = 300, ramMs = 180_000, cors =
   }
 }
 
+const BOT_UA_RX =
+  /bot|crawl|spider|slurp|mediapartners|facebookexternalhit|twitterbot|whatsapp|telegrambot|discordbot|bingpreview|lighthouse|pagespeed|headlesschrome|curl\/|python-requests|go-http-client|wget/i
+
+function isBotRequest(request) {
+  const ua = request?.headers?.get('user-agent') || ''
+  if (!ua || ua.length < 8) return true
+  return BOT_UA_RX.test(ua)
+}
+
 function columnsStore(env) {
   if (env.DB) return createColumnsStore(env.DB)
   return null
@@ -1070,11 +1079,13 @@ export default {
       })
     }
 
-    // Gerçek görüntülenme sayacı: haber sayfası açıldığça bir kez artar.
+    // Gerçek görüntülenme sayacı: haber sayfası açıldıkça bir kez artar (botlar atlanır).
     if (url.pathname === '/api/view' && request.method === 'POST') {
       const { article } = await request.json().catch(() => ({}))
       if (!article) return reply({ error: 'missing_article' }, 400)
-      await env.DB.prepare('UPDATE news SET views = views + 1 WHERE id = ?').bind(article).run()
+      if (!isBotRequest(request)) {
+        await env.DB.prepare('UPDATE news SET views = views + 1 WHERE id = ?').bind(article).run()
+      }
       const row = await env.DB.prepare('SELECT views FROM news WHERE id = ?').bind(article).first()
       return reply({ ok: true, views: row?.views ?? 0 })
     }
@@ -1924,7 +1935,7 @@ export default {
         ramMs: 300_000,
         cors,
         ctx,
-        fetcher: () => cs.bySlug(slug),
+        fetcher: () => cs.bySlug(slug, { skipView: isBotRequest(request) }),
       })
     }
 
@@ -2122,6 +2133,10 @@ export default {
     if (url.pathname === '/api/visit') {
       try {
         if (request.method === 'POST') {
+          if (isBotRequest(request)) {
+            const row = await env.DB.prepare("SELECT value FROM system_settings WHERE key = 'site_visit_count'").first()
+            return reply({ count: Number(row?.value ?? 0) }, 200, { 'cache-control': 'no-store' })
+          }
           const [, rowRes] = await env.DB.batch([
             env.DB.prepare(
               `INSERT INTO system_settings (key, value) VALUES ('site_visit_count', '1')

@@ -501,6 +501,12 @@ async function isValidVoltranResult(built) {
   return okPrimary && okThumb
 }
 
+function extractIsoFromVoltranUrl(url) {
+  const m = /\/(20\d{2})\/(\d{2})\/(\d{2})\//.exec(String(url || ''))
+  if (!m) return null
+  return `${m[1]}-${m[2]}-${m[3]}`
+}
+
 async function fetchVoltranGazete(app, displayName) {
   const deviceId = `${app}_web_` + Date.now().toString(36)
   const tried = new Set()
@@ -520,7 +526,14 @@ async function fetchVoltranGazete(app, displayName) {
 
       const parts = (issueData?.parts || []).filter((p) => (p.pages || []).length)
       if (parts.length > 0) {
-        const built = buildVoltranGazeteResult(app, displayName, parts, date)
+        const mainPart = parts.find((p) => p.name && p.name.trim().toLowerCase() === app.toLowerCase())
+          || [...parts].sort((a, b) => (b.pages?.length || 0) - (a.pages?.length || 0))[0]
+        const resolvedDate =
+          extractIsoFromVoltranUrl(mainPart?.pages?.[0]?.fullNameUrl) ||
+          (issueData?.smartDate ? ddmmYYYYToISO(issueData.smartDate) : null) ||
+          (issueData?.date ? ddmmYYYYToISO(issueData.date) : null) ||
+          date
+        const built = buildVoltranGazeteResult(app, displayName, parts, resolvedDate)
         if (await isValidVoltranResult(built)) {
           return built
         }
@@ -537,7 +550,14 @@ async function fetchVoltranGazete(app, displayName) {
           const issueData2 = await res2.json()
           const parts2 = (issueData2?.parts || []).filter((p) => (p.pages || []).length)
           if (parts2.length > 0) {
-            const built2 = buildVoltranGazeteResult(app, displayName, parts2, smart)
+            const mainPart2 = parts2.find((p) => p.name && p.name.trim().toLowerCase() === app.toLowerCase())
+              || [...parts2].sort((a, b) => (b.pages?.length || 0) - (a.pages?.length || 0))[0]
+            const resolvedDate2 =
+              extractIsoFromVoltranUrl(mainPart2?.pages?.[0]?.fullNameUrl) ||
+              (issueData2?.smartDate ? ddmmYYYYToISO(issueData2.smartDate) : null) ||
+              (issueData2?.date ? ddmmYYYYToISO(issueData2.date) : null) ||
+              smart
+            const built2 = buildVoltranGazeteResult(app, displayName, parts2, resolvedDate2)
             if (await isValidVoltranResult(built2)) {
               return built2
             }

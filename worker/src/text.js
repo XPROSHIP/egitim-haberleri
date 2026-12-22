@@ -84,6 +84,76 @@ export function similarity(a = '', b = '') {
   return inter / (A.size + B.size - inter)
 }
 
+const GENERIC_EDU_TOKENS = new Set([
+  'egitim', 'egitimi', 'egitimde', 'ogrenci', 'ogrenciler', 'ogrencilere', 'ogretmen', 'ogretmenler',
+  'ogretmenlere', 'okul', 'okullar', 'okullarda', 'meb', 'milli', 'bakan', 'bakanligi', 'bakanlik',
+  'turkiye', 'haber', 'haberleri', 'aciklama', 'acikladi', 'duyuru', 'duyurdu', 'yeni', 'son', 'dakika',
+  'bugun', 'tarihi', 'belli', 'oldu', 'icin', 'olarak', 'ile', 'veya', 'gibi', 'daha', 'cok', 'butun',
+  'tum', 'ilgili', 'karar', 'kapsaminda', 'resmi', 'gore', 'sonra', 'once', 'hakkinda', 'yonelik',
+  'uzere', 'olan', 'eden', 'yapilan', 'basladi', 'tamamlandi', 'aciklandi', 'yayinlandi', 'geldi',
+  '2024', '2025', '2026', '2027',
+])
+
+/** Tekrar tespitinde kullanılacak özgün Türkçe içerik kökü belirteçleri. */
+export function contentTokens(str = '') {
+  const words = fold(str).split(' ').filter((w) => w.length >= 3)
+  const out = new Set()
+  for (const w of words) {
+    if (GENERIC_EDU_TOKENS.has(w)) continue
+    // Türkçe ek farklılıklarını (örn. sonuçları / sonuçlar / sonucunu) yumuşat
+    const stem = w.length >= 6 && !/^\d+$/.test(w) ? w.slice(0, 6) : w
+    if (stem.length >= 3 && !GENERIC_EDU_TOKENS.has(stem)) {
+      out.add(stem)
+    }
+  }
+  return out
+}
+
+function overlapStats(setA, setB) {
+  if (setA.size === 0 || setB.size === 0) return { inter: 0, ratio: 0 }
+  let inter = 0
+  const smaller = setA.size <= setB.size ? setA : setB
+  const larger = setA.size <= setB.size ? setB : setA
+  for (const tok of smaller) if (larger.has(tok)) inter++
+  return { inter, ratio: inter / smaller.size }
+}
+
+/**
+ * İki haberin farklı kaynaklardan gelse bile aynı olayı anlatıp anlatmadığını
+ * muhafazakâr eşiklerle (yanlış pozitiften kaçınarak) kontrol eder.
+ */
+export function isSameStory(a, b) {
+  const titleA = typeof a === 'string' ? a : (a?.title || '')
+  const titleB = typeof b === 'string' ? b : (b?.title || '')
+  const rawA = typeof a === 'string' ? '' : (a?.rawTitle || '')
+  const rawB = typeof b === 'string' ? '' : (b?.rawTitle || '')
+  const descA = typeof a === 'string' ? '' : (a?.excerpt || a?.description || '')
+  const descB = typeof b === 'string' ? '' : (b?.excerpt || b?.description || '')
+
+  const candidatesA = [titleA, rawA].filter(Boolean)
+  const candidatesB = [titleB, rawB].filter(Boolean)
+
+  for (const ta of candidatesA) {
+    for (const tb of candidatesB) {
+      if (similarity(ta, tb) >= 0.48) return true
+      const tokA = contentTokens(ta)
+      const tokB = contentTokens(tb)
+      const { inter, ratio } = overlapStats(tokA, tokB)
+      if (inter >= 3 && ratio >= 0.65) return true
+    }
+  }
+
+  // Başlık + özet birleşik kontrolü (farklı başlıklarla yazılmış aynı duyuru)
+  if ((descA && descB) && (titleA && titleB)) {
+    const combA = contentTokens(`${titleA} ${descA}`)
+    const combB = contentTokens(`${titleB} ${descB}`)
+    const { inter, ratio } = overlapStats(combA, combB)
+    if (inter >= 5 && ratio >= 0.55) return true
+  }
+
+  return false
+}
+
 /** İki haberin aynı kaynaktan birebir aynı olup olmadığını kontrol eder. */
 export function sameLink(a = {}, b = {}) {
   if (!a.link || !b.link) return false

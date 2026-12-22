@@ -79,21 +79,44 @@ const store = createJsonStore(outFile)
  * Tekrar koruması yerel JSON'a göre değil gerçek veritabanına göre yapılmalı:
  * yerel dosya D1'in bir kopyasından ibaret.
  */
-async function publishedTitles() {
+async function publishedRecentItems() {
   try {
-    const res = await fetch(`${API}/api/news?limit=500`)
+    const res = await fetch(`${API}/api/news?limit=300`)
     if (!res.ok) return []
     const data = await res.json()
-    return (data.items ?? []).flatMap((i) => [i.title, i.rawTitle].filter(Boolean))
+    return (data.items ?? []).map((i) => ({
+      title: i.title || '',
+      rawTitle: i.rawTitle || '',
+      excerpt: i.excerpt || '',
+      publishedAt: i.publishedAt || '',
+    }))
   } catch {
     return []
   }
 }
 
-const knownTitles = await publishedTitles()
-console.log(`Yayınlanan başlık: ${knownTitles.length} (tekrar koruması için)`)
+let previous = []
+try {
+  previous = JSON.parse(await readFile(outFile, 'utf8'))
+} catch {
+  /* dosya yoksa boş geç */
+}
+const prevLens = new Map(
+  previous
+    .filter((i) => i?.dedupeKey)
+    .map((i) => [
+      i.dedupeKey,
+      {
+        bodyLen: JSON.stringify(i.body ?? []).length,
+        excerptLen: String(i.excerpt ?? '').length,
+      },
+    ]),
+)
 
-const { run, items } = await collect({ keys, store, saveImage, knownTitles })
+const knownItems = await publishedRecentItems()
+console.log(`Yayınlanan son haber: ${knownItems.length} (tekrar koruması için)`)
+
+const { run, items } = await collect({ keys, store, saveImage, knownItems })
 
 console.log('\n--- Özet ---')
 console.log(`Ham kayıt     : ${run.fetched}`)
@@ -105,12 +128,6 @@ if (run.errors.length) console.log(`Hatalar       :\n - ${run.errors.slice(0, 5)
 // kaydettiği için dosyayı bir kez daha yazıyoruz (görsel adresleri kalıcı).
 // Ses bayrakları (audioId) önceki dosyadan korunur; aksi halde her koşuda
 // aynı haberlerin sesi yeniden üretilirdi.
-let previous = []
-try {
-  previous = JSON.parse(await readFile(outFile, 'utf8'))
-} catch {
-  /* dosya yoksa boş geç */
-}
 const audioFlags = new Map(previous.filter((i) => i.audioId).map((i) => [i.id, i]))
 for (const item of items) {
   const flag = audioFlags.get(item.id)
@@ -123,15 +140,26 @@ for (const item of items) {
 await mkdir(path.dirname(outFile), { recursive: true })
 await writeFile(outFile, JSON.stringify(items, null, 2))
 
-console.log('\nWorker\'a gönderiliyor...')
+// Yalnızca bu turda yeni eklenen veya metni/özeti uzayan haberleri Worker'a gönder
+const toPush = items.filter((i) => {
+  const k = i?.dedupeKey
+  if (!k || !prevLens.has(k)) return true
+  const prev = prevLens.get(k)
+  return (
+    JSON.stringify(i.body ?? []).length > prev.bodyLen ||
+    String(i.excerpt ?? '').length > prev.excerptLen
+  )
+})
+
+console.log(`\nWorker'a gönderiliyor... (${toPush.length}/${items.length} yeni/güncel)`)
 const CHUNK = 50
 let inserted = 0
 let skipped = 0
-for (let i = 0; i < items.length; i += CHUNK) {
+for (let i = 0; i < toPush.length; i += CHUNK) {
   const res = await fetch(`${API}/api/collect`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-collect-secret': SECRET },
-    body: JSON.stringify({ items: items.slice(i, i + CHUNK) }),
+    body: JSON.stringify({ items: toPush.slice(i, i + CHUNK) }),
   })
   if (!res.ok) {
     console.error(`  HATA ${res.status}: ${(await res.text()).slice(0, 200)}`)
