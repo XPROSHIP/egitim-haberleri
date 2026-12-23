@@ -50,6 +50,55 @@
     "lang": "en"
   },
   {
+    "id": "f_cdj7zt_mxzq5ndx",
+    "slug": "yabanci-magicschool-ai-guvenlik-olayi-yasadi-ve-egitim-teknolojileri-cdj7zt",
+    "title": "MagicSchool AI Güvenlik Olayı Yaşadı ve Eğitim Teknolojilerinde Sinyaller Verdi",
+    "excerpt": "Bir K-12 siber güvenlik uzmanı, yapay zeka destekli siber saldırıların yaygınlaşmasıyla birlikte eğitim teknolojisi firmalarındaki veri ihlallerinin artmasının muhtemel olduğunu belirtiyor.",
+    "body": [
+      "Okullar için bir yapay zeka platformu olan MagicSchool AI, programın bazı bölümlerini tedbir amacıyla geçici olarak çevrim dışı bırakmasına yol açan bir \"güvenlik olayı\" yaşadı. Bu durum, kurucu ve CEO Adeel Khan tarafından geçtiğimiz hafta LinkedIn'de yapılan bir paylaşımda doğrulandı.",
+      "Khan, yetkisiz bir aktörün bazı MagicSchool AI sistemlerine erişim sağladığını söyledi. Olayın o zamandan beri kontrol altına alındığını, güvenli hale getirildiğini ve okul bölgesi ortaklarının bilgilendirildiğini belirtti. Şirket, \"dünya çapındaki milyonlarca eğitimcinin\" sınıf içi eğitimi desteklemek için yapay zeka sistemini kullandığını öne sürüyor.",
+      "MagicSchool AI olayı, siber saldırıların daha fazla üçüncü taraf eğitim platformunu vurduğu ve ülke çapında ve dünya çapında yapay zeka odaklı siber güvenlik olaylarına ilişkin korkuların arttığı bir dönemde meydana geldi.",
+      "Olay veya etkisi hakkında çok az ayrıntı mevcut. Khan, şirketin durumu dış uzmanlarla birlikte incelediğini ve doğrulandıktan sonra daha fazla bilgi paylaşacağını söyledi.",
+      "Ancak Khan, paylaşımında yapay zeka destekli siber saldırılarla ilgili endişeleri kabul etti.",
+      "Khan, \"Saldırıar yapay zeka tarafından hızlandırılarak daha da karmaşık hale geliyor ve şu anda her yerde okulları, devlet kurumlarını ve şirketleri vuruyor\" dedi ve ekledi: \"Bu durumu haklı çıkarmaz, ancak hepimiz için çıtanın yükselmeye devam etmesi gerektiği anlamına gelir ve biz de kendi çıtamızı yükseltiyoruz.\"",
+      "Şirket pazartesi günü K-12 Dive'a MagicSchool AI'ın tekrar çalışır durumda olduğunu ve artık eğitimciler ile öğrencilerin kullanımına sunulduğunu doğruladı.",
+      "Bir MagicSchool AI sözcüsü, soruşturmanın devam etmesi nedeniyle şirketin olayın kapsamı, etkilenen veriler veya nasıl gerçekleştiği gibi diğer ayrıntıları sağlayamadığını söyledi.",
+      "Gelişmekte olan güvenlik zorluklarına yönelik çözümlere odaklanan kar amacı gütmeyen bir kuruluş olan Güvenlik ve Teknoloji Enstitüsü'nde hazırlık ve müdahale kıdemli direktörü olan Mike Klein, olayın okulların kullandığı herhangi bir yapay zeka modelinin veya aracının güvenli olmasını sağlamanın önemini gösterdiğini söyledi. Klein daha önce ABD Eğitim Bakanlığı'nda siber güvenlik baş danışmanı olarak görev yapmıştı.",
+      "Klein, yapay zeka güvenliği çabalarının genellikle bir yapay zeka modelinin öğrencileriyle nasıl etkileşime girdiğinin uygunluğuna odaklandığını söyledi. Ancak Klein, \"Okullarda yapay zeka güvenliği, yalnızca modelin bir öğrenciye söylediklerini değil, aynı zamanda sistemlerin güvenliğini, bağlantılarını ve tuttukları öğrenci verilerini de içermelidir\" dedi.",
+      "Bu son olay, College Board ve Turnitin tarafından kasım ayında duyurulan diğer iki olayın hemen ardından geldi. Bunlar da Instructure'ın Canvas platformunda 2026'da ve PowerSchool'da 2024'te milyonlarca öğrenci ve öğretmenin verilerini ifşa eden kapsamlı veri ihlallerinin ardından gerçekleşti.",
+      "SAT ve Advanced Placement müfredatları ile sınavlarını yöneten College Board, olayının küresel çapta diğer büyük kurumları sızmak için kullanılan \"gelişmiş yapay zeka araçlarını içerdiğini\" belirtti.",
+      "Klein, bu tür veri ihlallerinin devam etmesinin ve genişlemesinin muhtemel olduğunu söyledi.",
+      "Bunun nedeni, tehdit aktörlerinin bir okuldan, eğitim teknolojisi satıcısından veya başka bir kurumdan kaynaklansın, ağ açıkları bulmak ve bunlardan yararlanmak için yapay zeka aracılarını kullanmasının giderek daha kolay hale gelmesi olduğunu belirtti.",
+      "Klein, eğitim teknolojisi satıcılarının binlerce bölgeyle ortaklık kurdukları için okullarda yaygın aksama risklerini en çok yaratan kesimler olduğunu söyledi.",
+      "Bir bölgenin üçüncü taraf satıcılara olan bağımlılığından kaynaklanan büyük zorluğun, bir şirketin okulun öğrenci verilerini kendi bulut sisteminde tutmaktan ve güvence altına almaktan sorumlu olması olduğunu söyledi. Klein, \"Okul bölgesi, o sistemin nasıl çalıştırıldığı üzerinde çok az kontrole sahiptir veya hiç kontrole sahip değildir ve o sistemin nasıl çalıştırıldığı konusunda çok az görüş alanına sahiptir veya hiç görüş alanına sahip değildir\" diye ekledi.",
+      "Bu artan endişelerle birlikte, bölgelerin satıcılardan siber güvenlik güvenceleri ve olay bildirim politikası hakkında sözleşme detayları istemesinin önemli olduğunu vurguladı. Ayrıca, hem bölgenin hem de satıcıların çok faktörlü kimlik doğrulaması uygulaması ve tespit edilen tüm açıkları bir tehdit aktörü bulmadan önce proaktif bir şekilde yamalaması gerektiğini söyledi.",
+      "Klein son olarak, \"Siber güvenliğin 14.000 bölgede değil, herkesin bağımlı olduğu satıcılarda olması gerekir\" dedi. \"Sözleşme, bölgelerin sahip olduğu az sayıdaki kozdan biri haline geliyor ve buradaki amaç elbette satıcıları işten çıkarmak değil, onları daha iyi hale getirmektir.\""
+    ],
+    "category": "yabanci",
+    "tags": [
+      "yabancı eğitim",
+      "YAPAY ZEKA",
+      "SİBER GÜVENLİK",
+      "EĞİTİM TEKNOLOJİSİ"
+    ],
+    "source": {
+      "name": "K-12 Dive",
+      "url": "https://www.k12dive.com/news/magicschool-ais-security-incident-and-what-it-means-for-ed-tech-ahead/886631/",
+      "image": "https://imgproxy.divecdn.com/CzLiBqR7C_QzaXm8A1Salf3RSnQa6_-MxdcWkc_d5Jk/g:ce/rs:fit:770:435/Z3M6Ly9kaXZlc2l0ZS1zdG9yYWdlL2RpdmVpbWFnZS9HZXR0eUltYWdlcy0xMTg1MjgyMzc3LmpwZw==.webp"
+    },
+    "publishedAt": "2026-12-22T22:56:00.000Z",
+    "views": 0,
+    "likes": 0,
+    "commentsCount": 0,
+    "featured": false,
+    "fullText": true,
+    "score": 4,
+    "dedupeKey": "foreign:cdj7zt",
+    "rawTitle": "MagicSchool AI’s ‘security incident’ and what it means for ed tech ahead",
+    "status": "published",
+    "lang": "en"
+  },
+  {
     "id": "f_1rl9y8_mxzdbfst",
     "slug": "yabanci-guney-kaliforniya-universitesi-siralama-skandali-nedeniyle-t-1rl9y8",
     "title": "Güney Kaliforniya Üniversitesi Sıralama Skandalı Nedeniyle Tazminat Ödemeye Mahkum Edildi",
