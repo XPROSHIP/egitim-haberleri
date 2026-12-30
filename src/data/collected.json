@@ -1,5 +1,39 @@
 [
   {
+    "id": "n_7jfixr_myammiv4",
+    "slug": "yok-lisansustu-basvurulari-tek-merkezden-yonetecek-yeni-dijital-sistemi--in6qn",
+    "title": "YÖK lisansüstü başvuruları tek merkezden yönetecek yeni dijital sistemi üniversitelerin erişimine açtı",
+    "excerpt": "Yükseköğretim Kurulu, üniversitelerin lisansüstü program başvurularını tek platform üzerinden yürütmesini sağlayacak yeni dijital sistemi kullanıma sundu. İstekli üniversitelerin dahil olabileceği sistem sayesinde adaylar e-Devlet entegrasyonu ile tüm süreçlerini elektronik ortamda kolayca takip edebilecek.",
+    "body": [
+      "Yükseköğretim Kurulu (YÖK), lisansüstü eğitim programlarına yönelik başvuru süreçlerini tek bir çatı altında toplamak ve dijitalleştirmek amacıyla hazırlanan Lisansüstü Başvuru Sistemi'nin erişime açıldığını duyurdu. Kullanımı üniversitelerin isteğine bırakılan bu yeni yazılım platformu, 28 Aralık itibarıyla yükseköğretim kurumlarının kullanımına resmen sunuldu.",
+      "YÖK tarafından yapılan detaylı açıklamaya göre, geliştirilen platform sayesinde lisansüstü programlara yapılacak başvuruların alınması, belge kontrollerinin yapılması, sınav ve jüri değerlendirme süreçlerinin yürütülmesi, sonuçların ilan edilmesi ve kayıt takibi gibi tüm işlemler bütüncül şekilde elektronik ortamda gerçekleştirilebilecek.",
+      "Sistemin sağladığı dijital entegrasyon kolaylığı ile adaylar platforma e-Devlet üzerinden hızlıca giriş yapabilecek. Başvuru sırasında gerekli olan kimlik, mezuniyet ve ÖSYM sınav bilgileri ilgili resmi kurumlardan sisteme otomatik olarak çekilecek. Ayrıca küresel ölçekteki başvurular da dikkate alınarak yabancı uyruklu adaylar için sisteme özel bir giriş ekranı ve başvuru imkanı tanımlandı."
+    ],
+    "category": "universite",
+    "tags": [
+      "YÖK",
+      "LİSANSÜSTÜ BAŞVURU",
+      "E-DEVLET",
+      "YÜKSEKÖĞRETİM"
+    ],
+    "source": {
+      "name": "Milliyet",
+      "url": "https://milliyet.com.tr/egitim/yokten-lisansustu-basvuru-sistemi-adimi-universitelerin-erisimine-acildi-7835156",
+      "image": "/img/y-k-ten-lisans-st-ba-vuru-sistemi-ad-m-niversitelerin-eri-im-170pro.jpg"
+    },
+    "publishedAt": "2026-12-30T20:51:06.000Z",
+    "views": 0,
+    "likes": 0,
+    "commentsCount": 0,
+    "featured": true,
+    "fullText": true,
+    "score": 6.7,
+    "dedupeKey": "in6qn",
+    "rawTitle": "YÖK'ten lisansüstü başvuru sistemi adımı: Üniversitelerin erişimine açıldı",
+    "status": "published",
+    "lang": "tr"
+  },
+  {
     "id": "n_15wuymm_myag9ifl",
     "slug": "egitim-i-s-okullarda-ucretsiz-yemek-cagrisini-yineledi-beslenme-cantasi--1vgd74",
     "title": "Eğitim-İş okullarda ücretsiz yemek çağrısını yineledi: beslenme çantası maliyeti yüzde 32 artı",
